@@ -52,10 +52,116 @@ describe("readWorkflowPayloadShape", () => {
       payload: Schema.Struct({ items: Schema.Array(Schema.String) }),
     }`);
     expect(readWorkflowPayloadShape(nested, "release")).toEqual({ kind: "json" });
-    const named = definition(`{ version: 1, payload: Payload }`);
-    expect(readWorkflowPayloadShape(named, "release")).toEqual({ kind: "json" });
+    const undeclared = definition(`{ version: 1, payload: Payload }`);
+    expect(readWorkflowPayloadShape(undeclared, "release")).toEqual({ kind: "json" });
     expect(readWorkflowPayloadShape(definition(`{ version: 1 }`), "other")).toEqual({
       kind: "json",
+    });
+  });
+
+  it("reads a payload declared as a named struct", () => {
+    const source = `const Payload = Schema.Struct({ request: Schema.String });
+${definition(`{ version: 1, payload: Payload }`)}`;
+    expect(readWorkflowPayloadShape(source, "release")).toEqual({
+      kind: "fields",
+      fields: [{ name: "request", type: "string", optional: false }],
+    });
+  });
+
+  it("reads descriptions and skips annotations", () => {
+    const source = definition(`{
+      payload: Schema.Struct({
+        url: Schema.String.annotate({ description: "PR URL, e.g. \\"https://x/1\\" (or #1)" }),
+        count: Schema.optional(Schema.Number.pipe(Schema.check(Schema.isInt()))),
+      }).annotate({ title: "Input" }),
+    }`);
+    expect(readWorkflowPayloadShape(source, "release")).toEqual({
+      kind: "fields",
+      fields: [
+        {
+          name: "url",
+          type: "string",
+          optional: false,
+          description: 'PR URL, e.g. "https://x/1" (or #1)',
+        },
+        { name: "count", type: "number", optional: true },
+      ],
+    });
+  });
+
+  it("reads nullable fields as their underlying type", () => {
+    const source = definition(`{
+      payload: Schema.Struct({
+        projectId: Schema.optional(Schema.NullOr(Schema.String)), // null = scratch
+        limit: Schema.NullOr(Schema.Number),
+      }),
+    }`);
+    expect(readWorkflowPayloadShape(source, "release")).toEqual({
+      kind: "fields",
+      fields: [
+        { name: "projectId", type: "string", optional: true, nullable: true },
+        { name: "limit", type: "number", optional: false, nullable: true },
+      ],
+    });
+  });
+
+  it("skips optional fields it cannot read, but not required ones", () => {
+    const optional = definition(`{
+      payload: Schema.Struct({
+        request: Schema.String,
+        tags: Schema.optional(Schema.Array(Schema.String)),
+      }),
+    }`);
+    expect(readWorkflowPayloadShape(optional, "release")).toEqual({
+      kind: "fields",
+      fields: [{ name: "request", type: "string", optional: false }],
+    });
+    const required = definition(`{
+      payload: Schema.Struct({
+        request: Schema.String,
+        tags: Schema.Array(Schema.String),
+      }),
+    }`);
+    expect(readWorkflowPayloadShape(required, "release")).toEqual({ kind: "json" });
+  });
+
+  it("reads a named struct with annotated and commented fields", () => {
+    const source = `
+/** What a run is started with. */
+const PullRequestInput = Schema.Struct({
+  url: Schema.String.annotate({
+    description: "PR URL or repo#number (e.g. https://github.com/o/r/pull/1, o/r#1, r#1)",
+  }),
+  number: Schema.optional(Schema.Number),
+  title: Schema.optional(Schema.String),
+  repo: Schema.optional(Schema.String),
+  projectId: Schema.optional(Schema.NullOr(Schema.String)), // explicit null = scratch; absent = default
+});
+
+export const prReview = workflow(
+  "pr-review",
+  {
+    version: 3,
+    payload: PullRequestInput,
+    asks: { "next-action": "What to do with a finished PR review" },
+  },
+  Effect.fn(function* (input) {}),
+);
+`;
+    expect(readWorkflowPayloadShape(source, "pr-review")).toEqual({
+      kind: "fields",
+      fields: [
+        {
+          name: "url",
+          type: "string",
+          optional: false,
+          description: "PR URL or repo#number (e.g. https://github.com/o/r/pull/1, o/r#1, r#1)",
+        },
+        { name: "number", type: "number", optional: true },
+        { name: "title", type: "string", optional: true },
+        { name: "repo", type: "string", optional: true },
+        { name: "projectId", type: "string", optional: true, nullable: true },
+      ],
     });
   });
 });
@@ -86,6 +192,16 @@ describe("workflowInputJson", () => {
       ok: false,
       field: "count",
     });
+  });
+
+  it("sends a blank required nullable field as null", () => {
+    const nullable = {
+      kind: "fields" as const,
+      fields: [
+        { name: "limit", type: "number" as const, optional: false, nullable: true as const },
+      ],
+    };
+    expect(workflowInputJson(nullable, {}, "")).toEqual({ ok: true, input: '{"limit":null}' });
   });
 
   it("checks raw JSON and treats blank as no input", () => {
