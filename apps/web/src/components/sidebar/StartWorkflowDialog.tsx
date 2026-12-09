@@ -245,10 +245,16 @@ export function StartWorkflowDialog(props: { target: StartWorkflowTarget; onClos
                 ? shape.fields.map((field) => {
                     const inputId = `${id}-${field.name}`;
                     const message = fieldError(field.name, field.type);
+                    const description = field.description ? (
+                      <p className="text-xs text-muted-foreground">{field.description}</p>
+                    ) : null;
                     if (field.type === "boolean") {
                       return (
                         <div key={field.name} className="flex items-center justify-between gap-3">
-                          <Label htmlFor={inputId}>{field.name}</Label>
+                          <div className="flex flex-col gap-1">
+                            <Label htmlFor={inputId}>{field.name}</Label>
+                            {description}
+                          </div>
                           <Switch
                             id={inputId}
                             checked={values[field.name] === true}
@@ -263,12 +269,13 @@ export function StartWorkflowDialog(props: { target: StartWorkflowTarget; onClos
                       <div key={field.name} className="flex flex-col gap-2">
                         <Label htmlFor={inputId}>
                           <span>{field.name}</span>
-                          {field.optional ? (
+                          {field.optional || field.nullable ? (
                             <span className="text-muted-foreground">
                               <T context="form field label suffix">(optional)</T>
                             </span>
                           ) : null}
                         </Label>
+                        {description}
                         <Textarea
                           id={inputId}
                           rows={field.type === "number" || field.optional ? 1 : 3}

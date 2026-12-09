@@ -10,6 +10,10 @@ export interface WorkflowPayloadField {
   readonly name: string;
   readonly type: WorkflowPayloadFieldType;
   readonly optional: boolean;
+  /** `Schema.NullOr`: a blank value is sent as null. */
+  readonly nullable?: true;
+  /** From `.annotate({ description })`. */
+  readonly description?: string;
 }
 
 export type WorkflowPayloadShape =
@@ -54,6 +58,55 @@ function closingIndex(source: string, open: number): number | null {
   return null;
 }
 
+/** `text` without its comments, strings kept as written. */
+function withoutComments(text: string): string {
+  let result = "";
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]!;
+    if (char === "/" && text[index + 1] === "/") {
+      const end = text.indexOf("\n", index);
+      if (end === -1) break;
+      index = end - 1;
+      continue;
+    }
+    if (char === "/" && text[index + 1] === "*") {
+      const end = text.indexOf("*/", index + 2);
+      if (end === -1) break;
+      index = end + 1;
+      result += " ";
+      continue;
+    }
+    if (char === '"' || char === "'" || char === "`") {
+      const start = index;
+      for (index++; index < text.length && text[index] !== char; index++) {
+        if (text[index] === "\\") index++;
+      }
+      result += text.slice(start, index + 1);
+      continue;
+    }
+    result += char;
+  }
+  return result;
+}
+
+/** `expression` without the `.annotate(...)` and `.pipe(...)` calls chained after it. */
+function withoutChainedCalls(expression: string): string {
+  for (let index = 0; index < expression.length; index++) {
+    const char = expression[index]!;
+    if (char === "(" || char === "{" || char === "[") {
+      const end = closingIndex(expression, index);
+      if (end === null) return expression;
+      index = end - 1;
+    } else if (
+      expression.startsWith(".annotate(", index) ||
+      expression.startsWith(".pipe(", index)
+    ) {
+      return expression.slice(0, index).trim();
+    }
+  }
+  return expression.trim();
+}
+
 /** `text` split on commas outside any bracket or string. */
 function splitTopLevel(text: string): string[] {
   const parts: string[] = [];
@@ -92,14 +145,48 @@ const SCALAR: Record<string, WorkflowPayloadFieldType> = {
   "Schema.Boolean": "boolean",
 };
 
-function readField(entry: string): WorkflowPayloadField | null {
+const DESCRIPTION = /\bdescription\s*:\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/;
+
+/** A field as declared; `type` is null when its schema is not a plain scalar. */
+type DeclaredField = Omit<WorkflowPayloadField, "type"> & {
+  readonly type: WorkflowPayloadFieldType | null;
+};
+
+function readField(entry: string): DeclaredField | null {
   const match = /^(?:([A-Za-z_$][\w$]*)|"([^"]+)"|'([^']+)')\s*:\s*([\s\S]+)$/.exec(entry);
   if (match === null) return null;
   const name = match[1] ?? match[2] ?? match[3]!;
-  const expression = match[4]!.replaceAll(/\s+/g, "");
+  const description = DESCRIPTION.exec(match[4]!)?.[2]?.replaceAll(/\\(.)/g, "$1");
+  let expression = withoutChainedCalls(match[4]!.replaceAll(/\s+/g, ""));
   const optional = /^Schema\.optional(?:Key)?\((.+)\)$/.exec(expression);
-  const type = SCALAR[optional === null ? expression : optional[1]!];
-  return type === undefined ? null : { name, type, optional: optional !== null };
+  if (optional !== null) expression = withoutChainedCalls(optional[1]!);
+  const nullable = /^Schema\.NullOr\((.+)\)$/.exec(expression);
+  if (nullable !== null) expression = withoutChainedCalls(nullable[1]!);
+  return {
+    name,
+    type: SCALAR[expression] ?? null,
+    optional: optional !== null,
+    ...(nullable === null ? {} : { nullable: true }),
+    ...(description === undefined ? {} : { description }),
+  };
+}
+
+/** The fields of a `Schema.Struct({ ... })` expression, or JSON for anything else. */
+function readStruct(expression: string): WorkflowPayloadShape {
+  const struct = /^Schema\.Struct\(\s*\{([\s\S]*)\}\s*\)$/.exec(withoutChainedCalls(expression));
+  if (struct === null) return { kind: "json" };
+  const fields: WorkflowPayloadField[] = [];
+  for (const entry of splitTopLevel(withoutComments(struct[1]!))) {
+    const field = readField(entry);
+    if (field === null) return { kind: "json" };
+    if (field.type === null) {
+      // An optional field can be left out, so the rest can still be asked for.
+      if (field.optional) continue;
+      return { kind: "json" };
+    }
+    fields.push({ ...field, type: field.type });
+  }
+  return fields.length === 0 ? { kind: "none" } : { kind: "fields", fields };
 }
 
 /** The payload `workflow` declares in `source`, read as far as plain fields go. */
@@ -110,18 +197,19 @@ export function readWorkflowPayloadShape(source: string, workflow: string): Work
   const optionsOpen = call.index + call[0].length - 1;
   const optionsEnd = closingIndex(source, optionsOpen);
   if (optionsEnd === null) return { kind: "json" };
-  const options = splitTopLevel(source.slice(optionsOpen + 1, optionsEnd - 1));
+  const options = splitTopLevel(withoutComments(source.slice(optionsOpen + 1, optionsEnd - 1)));
   const payload = options.find((entry) => /^payload\s*:/.test(entry));
   if (payload === undefined) return { kind: "none" };
-  const struct = /^payload\s*:\s*Schema\.Struct\(\s*\{([\s\S]*)\}\s*\)$/.exec(payload);
-  if (struct === null) return { kind: "json" };
-  const fields: WorkflowPayloadField[] = [];
-  for (const entry of splitTopLevel(struct[1]!)) {
-    const field = readField(entry);
-    if (field === null) return { kind: "json" };
-    fields.push(field);
-  }
-  return fields.length === 0 ? { kind: "none" } : { kind: "fields", fields };
+  const value = payload.replace(/^payload\s*:\s*/, "");
+  if (!/^[A-Za-z_$][\w$]*$/.test(value)) return readStruct(value);
+  // A named schema: read the `Schema.Struct` it is declared as in the same file.
+  const declaration = new RegExp(
+    `\\b(?:const|let|var)\\s+${escapeRegExp(value)}\\s*=\\s*(?=Schema\\.Struct\\()`,
+  ).exec(source);
+  if (declaration === null) return { kind: "json" };
+  const start = declaration.index + declaration[0].length;
+  const end = closingIndex(source, start + "Schema.Struct".length);
+  return end === null ? { kind: "json" } : readStruct(source.slice(start, end));
 }
 
 export type WorkflowPayloadValues = Readonly<Record<string, string | boolean>>;
@@ -131,8 +219,9 @@ export type WorkflowInputResult =
   | { readonly ok: false; readonly field: string | null };
 
 /**
- * The run's input as JSON. Blank optional fields are left out. `field` names the first field
- * that cannot be sent, or is null when the JSON itself does not parse.
+ * The run's input as JSON. Blank optional fields are left out and blank nullable ones are null.
+ * `field` names the first field that cannot be sent, or is null when the JSON itself does not
+ * parse.
  */
 export function workflowInputJson(
   shape: WorkflowPayloadShape,
@@ -149,7 +238,7 @@ export function workflowInputJson(
       return { ok: false, field: null };
     }
   }
-  const input: Record<string, string | number | boolean> = {};
+  const input: Record<string, string | number | boolean | null> = {};
   for (const field of shape.fields) {
     const value = values[field.name];
     if (field.type === "boolean") {
@@ -159,6 +248,10 @@ export function workflowInputJson(
     const text = typeof value === "string" ? value : "";
     if (text.trim() === "") {
       if (field.optional) continue;
+      if (field.nullable) {
+        input[field.name] = null;
+        continue;
+      }
       return { ok: false, field: field.name };
     }
     if (field.type === "number") {
