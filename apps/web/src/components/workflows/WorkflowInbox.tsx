@@ -213,6 +213,7 @@ export function WorkflowInbox({
   onCloseLinked,
   onOpenThread,
   onOpenDefinitions,
+  solo = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly scope: WorkflowsScope;
@@ -236,6 +237,8 @@ export function WorkflowInbox({
   /** Shows an agent step's thread in place of the detail, on the environment it runs in. */
   readonly onOpenThread: (runId: string, thread: WorkflowThreadTarget) => void;
   readonly onOpenDefinitions: () => void;
+  /** Only the run the address names, without the list or its keys. */
+  readonly solo?: boolean;
 }) {
   const gt = useGT();
   const wide = useMediaQuery("md");
@@ -767,7 +770,7 @@ export function WorkflowInbox({
       void submit(selected, choice);
     };
     const navigate = () => {
-      if (event.key === "j" || event.key === "k") {
+      if ((event.key === "j" || event.key === "k") && !solo) {
         event.preventDefault();
         pick(workflowInboxStep(queue, current?.key ?? null, event.key === "j" ? 1 : -1, stops));
         return true;
@@ -824,6 +827,7 @@ export function WorkflowInbox({
         break;
     }
     const move = (step: 1 | -1) => {
+      if (solo) return;
       event.preventDefault();
       pick(workflowInboxStep(queue, current?.key ?? null, step, stops));
     };
@@ -915,7 +919,8 @@ export function WorkflowInbox({
   // Before LegendList loads, a scroll can move the rendered rows without moving the DOM scroller.
   const listLoaded = useRef(false);
   const scrolledTo = useRef<string | null>(null);
-  const listHidden = !wide && reading && (selected !== null || namedMissing || shownTab !== null);
+  const listHidden =
+    solo || (!wide && reading && (selected !== null || namedMissing || shownTab !== null));
   const scrollToPick = () => {
     const key = current?.key ?? null;
     // Hidden, the list has no size to scroll in: it scrolls once it shows again.
@@ -1339,7 +1344,7 @@ export function WorkflowInbox({
                   ? loadingRun
                   : runFeed(
                       runNode,
-                      wide ? null : (
+                      wide || solo ? null : (
                         <Button
                           size="compact"
                           variant="ghost"
@@ -1374,7 +1379,7 @@ export function WorkflowInbox({
               onOpenLink={openLink}
               keysHere={KEY_AREAS.has(focusArea)}
               viewer={viewer}
-              narrow={!wide}
+              narrow={!wide && !solo}
               onBack={() => setReading(false)}
               onReason={(value) =>
                 setReasons((current) => setIn(current, ask.key, value === "" ? undefined : value))
@@ -1405,7 +1410,7 @@ export function WorkflowInbox({
           )}
         </section>
       </div>
-      {wide ? (
+      {wide && !solo ? (
         <ShortcutLegend
           area={focusArea}
           back={focusLayer === "viewer" && runShown ? "run" : runLayer ? "decision" : "list"}

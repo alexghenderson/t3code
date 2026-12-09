@@ -51,6 +51,8 @@ export interface WorkflowsSearch extends WorkflowPaneState {
   readonly view?: "queue";
   /** The picked question's run shows in place of the question. */
   readonly detail?: "run";
+  /** Only the run, as opened from the sidebar: no list, and the sidebar stays open. */
+  readonly solo?: boolean;
 }
 
 export function WorkflowsPage() {
@@ -95,8 +97,10 @@ export function WorkflowsPage() {
       : null;
   const run = search.run === undefined ? {} : { run: search.run };
   const editing = search.definitions === true || search.file !== undefined;
-  const queue = search.view === "queue" && !editing;
-  const scopeView = queue ? { view: "queue" as const } : {};
+  const solo = search.solo === true && !editing;
+  const queue = search.view === "queue" && !editing && !solo;
+  const soloView = solo ? { solo: true as const } : {};
+  const scopeView = queue ? { view: "queue" as const } : soloView;
   const runOpen = search.detail === "run";
   // Opening or closing what is in place of a question keeps the list, with its place, under it.
   const stay = { ...scopeView, ...(runOpen ? { detail: "run" as const } : {}) };
@@ -129,15 +133,17 @@ export function WorkflowsPage() {
   };
   const sidebar = useSidebar();
   // Workflows wants the width the threads sidebar takes, in either view; leaving gives it back.
+  // A run opened from the sidebar keeps it.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- collapses the app sidebar while Workflows is open and restores it after
   useEffect(() => {
+    if (solo) return;
     const wasOpen = sidebar.open && !sidebar.isMobile;
     if (wasOpen) sidebar.setOpen(false);
     return () => {
       if (wasOpen) sidebar.setOpen(true);
     };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per visit to Workflows
-  }, []);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per visit to the full page
+  }, [solo]);
   // An open file stays open while its environment is away, so a draft in it is not lost.
   const fileEnvironmentId =
     environmentId ?? (search.file === undefined || turnedOff ? null : asked);
@@ -203,8 +209,8 @@ export function WorkflowsPage() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
           <WorkspacePageHeader electron={isElectron} className="border-b">
             <WorkspaceBreadcrumb ariaLabel={gt`Workflows breadcrumb`} className="flex-1">
-              <WorkspaceBreadcrumbItem current={!editing}>
-                {editing ? (
+              <WorkspaceBreadcrumbItem current={!editing && !solo}>
+                {editing || solo ? (
                   <button
                     type="button"
                     onClick={() => go({ ...env, ...run })}
@@ -259,8 +265,9 @@ export function WorkflowsPage() {
                 </>
               )}
             </WorkspaceBreadcrumb>
-            {(connected.length > 1 && environmentId !== null) ||
-            ((away !== null || turnedOff) && connected.length > 0) ? (
+            {!solo &&
+            ((connected.length > 1 && environmentId !== null) ||
+              ((away !== null || turnedOff) && connected.length > 0)) ? (
               <Select
                 value={environmentId ?? asked}
                 onValueChange={(value) => {
@@ -295,7 +302,7 @@ export function WorkflowsPage() {
             {search.file === undefined ? null : (
               <div ref={setFileActions} className="flex shrink-0 items-center gap-2" />
             )}
-            {environmentId === null || editing ? null : (
+            {environmentId === null || editing || solo ? null : (
               <ToggleGroup
                 aria-label={gt`How to show workflows`}
                 size="sm"
@@ -314,7 +321,7 @@ export function WorkflowsPage() {
                 </Toggle>
               </ToggleGroup>
             )}
-            {environmentId === null || editing ? null : (
+            {environmentId === null || editing || solo ? null : (
               <Button
                 size="sm"
                 variant="outline"
@@ -381,7 +388,7 @@ export function WorkflowsPage() {
               runOpen={runOpen}
               onOpenRunDetail={openRunDetail}
               onCloseRunDetail={closeRunDetail}
-              onOpenRun={(runId) => go({ ...env, run: runId })}
+              onOpenRun={(runId) => go({ ...env, ...soloView, run: runId })}
               shownTab={shownTab}
               onOpenReference={openReference}
               onCloseLinked={() => select({ ...env, ...stay, ...run })}
@@ -392,6 +399,7 @@ export function WorkflowsPage() {
                 })
               }
               onOpenDefinitions={() => openDefinitions(null)}
+              solo={solo}
             />
           )}
         </div>

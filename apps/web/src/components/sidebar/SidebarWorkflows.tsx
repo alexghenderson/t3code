@@ -18,6 +18,7 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useSidebarMobile } from "../ui/sidebar";
 import { useWorkflowEnvironmentIds } from "../workflows/useWorkflowEnvironmentIds";
 import { type SidebarWorkflowRun, sidebarWorkflowSections } from "./sidebarWorkflows.logic";
 import { StartWorkflowDialog, type StartWorkflowTarget } from "./StartWorkflowDialog";
@@ -66,6 +67,7 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
   const { environments } = useEnvironments();
   const [startTarget, setStartTarget] = useState<StartWorkflowTarget | null>(null);
+  const { isMobile, setOpenMobile } = useSidebarMobile();
 
   const sources = live.flatMap(({ environmentId, result }) => {
     const snapshot: WorkflowRunsSnapshot | null = Option.getOrNull(AsyncResult.value(result));
@@ -99,11 +101,14 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
         null)
       : null;
 
-  const openRun = (entry: SidebarWorkflowRun) =>
+  // The run alone, in the main pane, with the sidebar left open.
+  const openRun = (entry: SidebarWorkflowRun) => {
+    if (isMobile) setOpenMobile(false);
     void navigate({
       to: "/workflows",
-      search: { env: entry.environmentId, run: entry.node.run.runId },
+      search: { env: entry.environmentId, run: entry.node.run.runId, solo: true },
     });
+  };
 
   return (
     <section data-testid="sidebar-workflows" className="mb-2 flex flex-col gap-px">

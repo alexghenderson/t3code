@@ -153,7 +153,7 @@ export function StartWorkflowDialog(props: { target: StartWorkflowTarget; onClos
     if (output.runId !== null) {
       void navigate({
         to: "/workflows",
-        search: { env: target.environmentId, run: output.runId },
+        search: { env: target.environmentId, run: output.runId, solo: true },
       });
     }
   };
