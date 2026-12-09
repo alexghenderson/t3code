@@ -1,0 +1,210 @@
+import { useAtomValue } from "@effect/atom-react";
+import { workflowRunState, type WorkflowRunTone } from "@t3tools/client-runtime/workflows";
+import type { WorkflowRunsSnapshot } from "@t3tools/contracts";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { AsyncResult } from "effect/reactivity";
+import { useGT, useMessages } from "gt-react";
+import { ArrowUpRightIcon, ChevronDownIcon, WorkflowIcon } from "lucide-react";
+import { memo } from "react";
+
+import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { cn } from "../../lib/utils";
+import { serverEnvironment } from "../../state/server";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useWorkflowEnvironmentIds } from "../workflows/useWorkflowEnvironmentIds";
+import { type SidebarWorkflowRun, sidebarWorkflowSections } from "./sidebarWorkflows.logic";
+
+const EXPANDED_KEY = "t3code:sidebar:workflows-expanded";
+
+const DOT_TONE: Record<WorkflowRunTone, string> = {
+  input: "bg-warning",
+  failed: "bg-error",
+  working: "bg-info",
+  quiet: "bg-muted-foreground",
+  done: "bg-success",
+};
+
+/** The open run's key, `environment:run`, while the workflows page shows one. */
+function useOpenWorkflowRunKey(): string | null {
+  return useLocation({
+    select: (location) => {
+      if (location.pathname !== "/workflows") return null;
+      const search = location.search as { readonly env?: unknown; readonly run?: unknown };
+      return typeof search.env === "string" && typeof search.run === "string"
+        ? `${search.env}:${search.run}`
+        : null;
+    },
+  });
+}
+
+/**
+ * Workflow runs above the projects: what needs you, what is under way, then the latest that
+ * ended. Shown only while a connected server has workflows on.
+ */
+export function SidebarWorkflows() {
+  const environmentIds = useWorkflowEnvironmentIds();
+  if (environmentIds.length === 0) return null;
+  return <SidebarWorkflowsSection environmentIdsKey={JSON.stringify(environmentIds)} />;
+}
+
+const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
+  environmentIdsKey: string;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const live = useAtomValue(serverEnvironment.workflowsLiveAcross(props.environmentIdsKey));
+  const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, true, Schema.Boolean);
+  const openRunKey = useOpenWorkflowRunKey();
+  const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
+
+  const sources = live.flatMap(({ environmentId, result }) => {
+    const snapshot: WorkflowRunsSnapshot | null = Option.getOrNull(AsyncResult.value(result));
+    return snapshot === null ? [] : [{ environmentId, snapshot }];
+  });
+  const sections = sidebarWorkflowSections(sources);
+  const groups = [
+    {
+      id: "needs-you",
+      label: gt({ context: "sidebar workflow section" })`Needs you`,
+      runs: sections.needsYou,
+    },
+    {
+      id: "active",
+      label: gt({ context: "sidebar workflow section" })`Active`,
+      runs: sections.active,
+    },
+    {
+      id: "recent",
+      label: gt({ context: "sidebar workflow section" })`Recent`,
+      runs: sections.recent,
+    },
+  ].filter((group) => group.runs.length > 0);
+  const waiting = sections.needsYou.length;
+
+  const openRun = (entry: SidebarWorkflowRun) =>
+    void navigate({
+      to: "/workflows",
+      search: { env: entry.environmentId, run: entry.node.run.runId },
+    });
+
+  return (
+    <section data-testid="sidebar-workflows" className="mb-2 flex flex-col gap-px">
+      <div className="group/workflows relative">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <WorkflowIcon aria-hidden className="size-4 shrink-0 text-sidebar-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90">
+            {gt`Workflows`}
+          </span>
+          {!expanded && waiting > 0 ? (
+            <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-sidebar-muted-foreground group-hover/workflows:invisible pointer-coarse:invisible">
+              <span aria-hidden className="size-1.5 rounded-full bg-warning" />
+              <span aria-hidden>{waiting}</span>
+              <span className="sr-only">
+                {gt({
+                  context: "sidebar workflow count, read after its name",
+                })`, ${{ count: waiting }} need you`}
+              </span>
+            </span>
+          ) : null}
+          {/* Room for the open button, which shows on hover left of the chevron. */}
+          <span className="w-0 shrink-0 group-hover/workflows:w-4 group-focus-within/workflows:w-4 pointer-coarse:w-4" />
+          <ChevronDownIcon
+            aria-hidden
+            className={cn(
+              "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
+              !expanded && "-rotate-90",
+            )}
+          />
+        </button>
+        <span className="absolute inset-y-0 right-6 flex items-center opacity-0 focus-within:opacity-100 group-hover/workflows:opacity-100 pointer-coarse:opacity-100">
+          <SharedTooltipTrigger
+            render={
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt`Open workflows`}
+                onClick={() => void navigate({ to: "/workflows" })}
+              />
+            }
+            label={gt`Open workflows`}
+          >
+            <ArrowUpRightIcon aria-hidden />
+          </SharedTooltipTrigger>
+        </span>
+      </div>
+      {expanded
+        ? groups.map((group) => (
+            <div
+              key={group.id}
+              role="group"
+              aria-label={group.label}
+              className="flex flex-col gap-px"
+            >
+              <div
+                aria-hidden
+                className="px-(--sidebar-row-content-inset) pt-1.5 pb-0.5 text-2xs font-medium text-sidebar-muted-foreground"
+              >
+                {group.label}
+              </div>
+              {group.runs.map((entry) => (
+                <SidebarWorkflowRunRow
+                  key={entry.key}
+                  entry={entry}
+                  nowMs={nowMs}
+                  isOpen={openRunKey === entry.key}
+                  onOpen={openRun}
+                />
+              ))}
+            </div>
+          ))
+        : null}
+    </section>
+  );
+});
+
+const SidebarWorkflowRunRow = memo(function SidebarWorkflowRunRow(props: {
+  entry: SidebarWorkflowRun;
+  nowMs: number;
+  isOpen: boolean;
+  onOpen: (entry: SidebarWorkflowRun) => void;
+}) {
+  const m = useMessages();
+  const { run } = props.entry.node;
+  const state = workflowRunState(props.entry.node, m);
+  const title = run.title.trim() || run.workflow;
+  const time = formatRelativeTimeLabel(run.endedAt ?? run.updatedAt, props.nowMs);
+  return (
+    <button
+      type="button"
+      aria-current={props.isOpen ? "page" : undefined}
+      onClick={() => props.onOpen(props.entry)}
+      className={cn(
+        "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-(--sidebar-row-content-inset) text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        props.isOpen
+          ? "bg-sidebar-row-active text-sidebar-foreground"
+          : "text-sidebar-foreground/80 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+      )}
+    >
+      <span className="flex size-4 shrink-0 items-center justify-center">
+        <span aria-hidden className={cn("size-1.5 rounded-full", DOT_TONE[state.tone])} />
+      </span>
+      <span className="min-w-0 flex-1 truncate">
+        {title}
+        <span className="sr-only">, {state.word}</span>
+      </span>
+      {time ? (
+        <span className="shrink-0 text-xs tabular-nums text-sidebar-muted-foreground">{time}</span>
+      ) : null}
+    </button>
+  );
+});
