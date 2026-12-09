@@ -145,3 +145,31 @@ export function SidebarSectionHeader(props: {
     </SortableSidebarMarker>
   );
 }
+
+/** A collapsible heading over Pinned or a part of Active. While a row drags, the drop labels speak. */
+export function SidebarSubsectionHeader(props: {
+  marker: "pinned-title" | "needs-you-header" | "done-header";
+  label: string;
+  count: number;
+  /** Kept in place but not drawn, so the list does not move under the dragged row. */
+  concealed: boolean;
+  toggle: { expanded: boolean; onToggle: () => void };
+}) {
+  return (
+    <SortableSidebarMarker
+      marker={props.marker}
+      data-testid={`sidebar-${props.marker}`}
+      className={cn("relative mx-0.5 h-8", props.concealed && "invisible")}
+    >
+      <CollapsibleSectionHeader
+        data-sidebar-row={`heading:${props.marker}`}
+        onClick={props.toggle.onToggle}
+        expanded={props.toggle.expanded}
+        tone="muted"
+        accessory={<span className="font-normal tabular-nums">{props.count}</span>}
+      >
+        {props.label}
+      </CollapsibleSectionHeader>
+    </SortableSidebarMarker>
+  );
+}

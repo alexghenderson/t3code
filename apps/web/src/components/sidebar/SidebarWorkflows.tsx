@@ -115,7 +115,10 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
   };
 
   return (
-    <section data-testid="sidebar-workflows" className="mb-2 flex flex-col gap-px">
+    <section
+      data-testid="sidebar-workflows"
+      className="mb-2 flex flex-col gap-px border-b border-sidebar-border pb-2"
+    >
       <div className="group/workflows relative">
         <button
           type="button"

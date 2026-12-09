@@ -213,6 +213,10 @@ const SIDEBAR_MARKER_PREFIX = "sidebar-marker-";
 
 export type SidebarListMarker =
   | "pinned-header"
+  /** Visible headings over Pinned and the two parts of Active. They change no section. */
+  | "pinned-title"
+  | "needs-you-header"
+  | "done-header"
   | "active-placeholder"
   | "settled-placeholder"
   | "pinned-divider"
@@ -240,6 +244,8 @@ export type SidebarListItem =
       readonly key: string;
       readonly section: SidebarSection;
       readonly group: string;
+      /** Under a collapsed heading. It keeps its place in the order and draws no row. */
+      readonly hidden?: true;
     }
   | { readonly kind: "marker"; readonly marker: SidebarListMarker };
 

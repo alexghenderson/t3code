@@ -254,6 +254,37 @@ describe("sidebar collision detection", () => {
 });
 
 describe("sidebar drag projection", () => {
+  it("keeps a thread dragged into Needs you at the top of its own part, Done", () => {
+    const items = [
+      pinnedHeader,
+      divider,
+      marker("active-placeholder"),
+      marker("needs-you-header"),
+      thread("asking", "active"),
+      marker("done-header"),
+      thread("first", "active"),
+      thread("dragged", "active"),
+      settledHeader,
+      marker("settled-placeholder"),
+    ];
+    const result = preview(
+      {
+        items,
+        settledOrder: [],
+        settledExpanded: false,
+        needsYouKeys: new Set(["asking"]),
+        draggedNeedsYou: false,
+      },
+      "dragged",
+      "asking",
+    );
+    // Both headings stay drawn where they were; the dragged row takes the first row under Done.
+    expect(result.get(sidebarMarkerId("needs-you-header"))).toEqual(stationary);
+    expect(result.get("asking")).toEqual(stationary);
+    expect(result.get(sidebarMarkerId("done-header"))).toEqual(stationary);
+    expect(result.get("first")?.y).toBe(83);
+  });
+
   it.each([["a2", "a1"]])(
     "restores every row and marker when dragging %s out after hovering %s",
     (active, over) => {

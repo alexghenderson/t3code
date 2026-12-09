@@ -163,6 +163,10 @@ export function createSidebarSortingStrategy(input: {
   settledVisibleCount?: number;
   routeThreadKey?: string | null;
   snoozedThreadCount?: number;
+  /** Active rows listed under Needs you; the rest list under Done. */
+  needsYouKeys?: ReadonlySet<string>;
+  /** Whether the dragged row lists under Needs you once it is in Active. */
+  draggedNeedsYou?: boolean;
   cardHeight?: number;
   slimHeight?: number;
 }): SortingStrategy {
@@ -204,7 +208,7 @@ export function createSidebarSortingStrategy(input: {
         }
         continue;
       }
-      if (item.kind === "thread" && item.hidden) continue;
+      if (item.hidden) continue;
       // Rows under a group heading have their own height.
       if (item.kind === "thread" && item.group === undefined) {
         if (item.section === "pinned" || item.section === "active" || item.section === "working")
@@ -246,9 +250,7 @@ export function createSidebarSortingStrategy(input: {
     group.splice(
       index < 0 ? group.length : index,
       0,
-      ...block.flatMap((item) =>
-        item.kind === "thread" && item.hidden ? [] : [{ ...item, section: target.section }],
-      ),
+      ...block.flatMap((item) => (item.hidden ? [] : [{ ...item, section: target.section }])),
     );
     const settledOrder = (
       input.settledOrder.length > 0 ? input.settledOrder : groups.settled.map((item) => item.key)
@@ -270,10 +272,26 @@ export function createSidebarSortingStrategy(input: {
       if (groups[name].length > 0) projected.push(...groups[name]);
       else marker(`${name}-placeholder`);
     };
+    const listed = (name: SidebarListMarker) =>
+      items.some((item) => item.kind === "marker" && item.marker === name);
     marker("pinned-header");
+    if (listed("pinned-title") && groups.pinned.length > 0) marker("pinned-title");
     projected.push(...groups.pinned);
     marker("pinned-divider");
-    section("active");
+    if (groups.active.length === 0) marker("active-placeholder");
+    else {
+      // Each part lists under its own heading, and the dragged row lands in the part its thread
+      // belongs to, at its place among that part's rows.
+      const needsYou = input.needsYouKeys ?? new Set<string>();
+      const asks = (item: Row) =>
+        item.key === active.key ? (input.draggedNeedsYou ?? false) : needsYou.has(item.key);
+      const asking = groups.active.filter(asks);
+      const done = groups.active.filter((item) => !asks(item));
+      if (asking.length > 0 && listed("needs-you-header")) marker("needs-you-header");
+      projected.push(...asking);
+      if (done.length > 0 && listed("done-header")) marker("done-header");
+      projected.push(...done);
+    }
     if (items.some((item) => item.kind === "marker" && item.marker === "working-header")) {
       marker("working-header");
       projected.push(...groups.working);
