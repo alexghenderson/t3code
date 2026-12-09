@@ -1263,7 +1263,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <span
       ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
       className={cn(
-        "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
+        "min-w-0 text-start transition-opacity motion-reduce:transition-none",
+        variant === "card" ? "text-xs" : "text-sm",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
         shouldRecede ? "font-normal" : "font-medium",
         isRegeneratingTitle
@@ -1737,13 +1738,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const tokensFor = (line: "top" | "middle" | "bottom") => resolvedLines[line] ?? [];
   // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
   // Read from the layout: agents folded in from another line join after it.
-  const slotTime = props.layout.top.at(-1)?.id === "time" ? props.layout.top.at(-1) : undefined;
+  // A provider right after that time joins it in the slot, so hover swaps out both.
+  const topLast = props.layout.top.at(-1);
+  const slotAgents =
+    topLast?.id === "agents" && props.layout.top.at(-2)?.id === "time" ? topLast : undefined;
+  const slotTimeToken = slotAgents ? props.layout.top.at(-2) : topLast;
+  const slotTime = slotTimeToken?.id === "time" ? slotTimeToken : undefined;
   const timeInStatusSlot = slotTime !== undefined;
   // A hidden time leaves the status in the corner, so a status never goes missing.
   const statusInSlot = timeInStatusSlot || props.layout.hidden.some((token) => token.id === "time");
-  const topTokens = tokensFor("top").filter((token) => token !== slotTime);
-  // The pin sits after a leading project icon, where it sat before the line could be arranged.
-  const leadingTopTokens = topTokens[0]?.id === "projectIcon" ? 1 : 0;
+  const topTokens = tokensFor("top").filter((token) => token !== slotTime && token !== slotAgents);
+  // The pin sits after the leading icons (project, machine), where it sat before the line could
+  // be arranged.
+  const isLeadingIcon = (token: SidebarRowToken) =>
+    token.id === "projectIcon" || (token.id === "environment" && token.form === "compact");
+  const firstNonIcon = topTokens.findIndex((token) => !isLeadingIcon(token));
+  const leadingTopTokens = firstNonIcon === -1 ? topTokens.length : firstNonIcon;
   const metaLine = bottomFolds ? null : (
     <div
       className={cn(
@@ -2180,6 +2190,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     statusNode
                   ) : timeInStatusSlot ? (
                     <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+                  ) : null}
+                  {slotAgents ? (
+                    <span className="ms-1.5 inline-flex">{nodeFor(slotAgents)}</span>
                   ) : null}
                 </span>
                 {props.settlementSupported || showSnoozeButton || hasUnsentDraft ? (
