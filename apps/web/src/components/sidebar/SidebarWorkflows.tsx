@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon, PlusIcon, WorkflowIcon } from "lucide-react";
-import { memo, useState } from "react";
+import { memo, type ReactNode, useState } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -24,6 +24,7 @@ import { type SidebarWorkflowRun, sidebarWorkflowSections } from "./sidebarWorkf
 import { StartWorkflowDialog, type StartWorkflowTarget } from "./StartWorkflowDialog";
 
 const EXPANDED_KEY = "t3code:sidebar:workflows-expanded";
+const GROUP_EXPANDED_KEY = (id: string) => `t3code:sidebar:workflows-expanded:${id}`;
 
 const DOT_TONE: Record<WorkflowRunTone, string> = {
   input: "bg-warning",
@@ -79,16 +80,19 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
       id: "needs-you",
       label: gt({ context: "sidebar workflow section" })`Needs you`,
       runs: sections.needsYou,
+      expandedByDefault: true,
     },
     {
       id: "active",
       label: gt({ context: "sidebar workflow section" })`Active`,
       runs: sections.active,
+      expandedByDefault: true,
     },
     {
       id: "recent",
       label: gt({ context: "sidebar workflow section" })`Recent`,
       runs: sections.recent,
+      expandedByDefault: false,
     },
   ].filter((group) => group.runs.length > 0);
   const waiting = sections.needsYou.length;
@@ -187,18 +191,13 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
       </div>
       {expanded
         ? groups.map((group) => (
-            <div
+            <SidebarWorkflowGroup
               key={group.id}
-              role="group"
-              aria-label={group.label}
-              className="flex flex-col gap-px"
+              id={group.id}
+              label={group.label}
+              expandedByDefault={group.expandedByDefault}
+              count={group.runs.length}
             >
-              <div
-                aria-hidden
-                className="px-(--sidebar-row-content-inset) pt-1.5 pb-0.5 text-2xs font-medium text-sidebar-muted-foreground"
-              >
-                {group.label}
-              </div>
               {group.runs.map((entry) => (
                 <SidebarWorkflowRunRow
                   key={entry.key}
@@ -208,7 +207,7 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
                   onOpen={openRun}
                 />
               ))}
-            </div>
+            </SidebarWorkflowGroup>
           ))
         : null}
       {startTarget !== null ? (
@@ -217,6 +216,42 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
     </section>
   );
 });
+
+/** One group of runs, opened and closed on its own; the choice is kept per group. */
+function SidebarWorkflowGroup(props: {
+  id: string;
+  label: string;
+  expandedByDefault: boolean;
+  count: number;
+  children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useLocalStorage(
+    GROUP_EXPANDED_KEY(props.id),
+    props.expandedByDefault,
+    Schema.Boolean,
+  );
+  return (
+    <div role="group" aria-label={props.label} className="flex flex-col gap-px">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+        className="group/workflow-group flex w-full cursor-pointer items-center gap-1 rounded-sm px-(--sidebar-row-content-inset) pt-1.5 pb-0.5 text-left text-2xs font-medium text-sidebar-muted-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <span className="min-w-0 truncate">{props.label}</span>
+        <ChevronDownIcon
+          aria-hidden
+          className={cn(
+            "size-3 shrink-0 opacity-0 transition-transform group-hover/workflow-group:opacity-100 group-focus-visible/workflow-group:opacity-100 pointer-coarse:opacity-100",
+            !expanded && "-rotate-90 opacity-100",
+          )}
+        />
+        {!expanded ? <span className="ms-auto tabular-nums">{props.count}</span> : null}
+      </button>
+      {expanded ? props.children : null}
+    </div>
+  );
+}
 
 const SidebarWorkflowRunRow = memo(function SidebarWorkflowRunRow(props: {
   entry: SidebarWorkflowRun;
