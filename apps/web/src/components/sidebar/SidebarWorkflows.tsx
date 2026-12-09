@@ -6,18 +6,21 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
-import { ArrowUpRightIcon, ChevronDownIcon, WorkflowIcon } from "lucide-react";
-import { memo } from "react";
+import { ArrowUpRightIcon, ChevronDownIcon, PlusIcon, WorkflowIcon } from "lucide-react";
+import { memo, useState } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
+import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useWorkflowEnvironmentIds } from "../workflows/useWorkflowEnvironmentIds";
 import { type SidebarWorkflowRun, sidebarWorkflowSections } from "./sidebarWorkflows.logic";
+import { StartWorkflowDialog, type StartWorkflowTarget } from "./StartWorkflowDialog";
 
 const EXPANDED_KEY = "t3code:sidebar:workflows-expanded";
 
@@ -61,6 +64,8 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, true, Schema.Boolean);
   const openRunKey = useOpenWorkflowRunKey();
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
+  const { environments } = useEnvironments();
+  const [startTarget, setStartTarget] = useState<StartWorkflowTarget | null>(null);
 
   const sources = live.flatMap(({ environmentId, result }) => {
     const snapshot: WorkflowRunsSnapshot | null = Option.getOrNull(AsyncResult.value(result));
@@ -85,6 +90,14 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
     },
   ].filter((group) => group.runs.length > 0);
   const waiting = sections.needsYou.length;
+  const startable = sources.flatMap(({ environmentId, snapshot }) =>
+    snapshot.workflows.map((workflow) => ({ environmentId, workflow })),
+  );
+  const environmentLabel = (environmentId: string) =>
+    sources.length > 1
+      ? (environments.find((environment) => environment.environmentId === environmentId)?.label ??
+        null)
+      : null;
 
   const openRun = (entry: SidebarWorkflowRun) =>
     void navigate({
@@ -116,8 +129,8 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
               </span>
             </span>
           ) : null}
-          {/* Room for the open button, which shows on hover left of the chevron. */}
-          <span className="w-0 shrink-0 group-hover/workflows:w-4 group-focus-within/workflows:w-4 pointer-coarse:w-4" />
+          {/* Room for the header buttons, which show on hover left of the chevron. */}
+          <span className="w-0 shrink-0 group-hover/workflows:w-10 group-focus-within/workflows:w-10 group-has-data-popup-open/workflows:w-10 pointer-coarse:w-10" />
           <ChevronDownIcon
             aria-hidden
             className={cn(
@@ -126,7 +139,32 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
             )}
           />
         </button>
-        <span className="absolute inset-y-0 right-6 flex items-center opacity-0 focus-within:opacity-100 group-hover/workflows:opacity-100 pointer-coarse:opacity-100">
+        <span className="absolute inset-y-0 right-6 flex items-center opacity-0 focus-within:opacity-100 group-hover/workflows:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
+          {startable.length > 0 ? (
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button size="icon-xs" variant="ghost-muted" aria-label={gt`Start a workflow`} />
+                }
+              >
+                <PlusIcon aria-hidden />
+              </MenuTrigger>
+              <MenuPopup align="end">
+                {startable.map((target) => {
+                  const label = environmentLabel(target.environmentId);
+                  return (
+                    <MenuItem
+                      key={`${target.environmentId}:${target.workflow.name}`}
+                      onClick={() => setStartTarget(target)}
+                    >
+                      {target.workflow.name}
+                      {label ? <MenuItemDetail>{label}</MenuItemDetail> : null}
+                    </MenuItem>
+                  );
+                })}
+              </MenuPopup>
+            </Menu>
+          ) : null}
           <SharedTooltipTrigger
             render={
               <Button
@@ -168,6 +206,9 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
             </div>
           ))
         : null}
+      {startTarget !== null ? (
+        <StartWorkflowDialog target={startTarget} onClose={() => setStartTarget(null)} />
+      ) : null}
     </section>
   );
 });
