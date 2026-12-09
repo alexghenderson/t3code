@@ -245,8 +245,11 @@ export function StartWorkflowDialog(props: { target: StartWorkflowTarget; onClos
                 ? shape.fields.map((field) => {
                     const inputId = `${id}-${field.name}`;
                     const message = fieldError(field.name, field.type);
+                    const descriptionId = field.description ? `${inputId}-description` : undefined;
                     const description = field.description ? (
-                      <p className="text-xs text-muted-foreground">{field.description}</p>
+                      <p id={descriptionId} className="text-xs text-muted-foreground">
+                        {field.description}
+                      </p>
                     ) : null;
                     if (field.type === "boolean") {
                       return (
@@ -257,6 +260,7 @@ export function StartWorkflowDialog(props: { target: StartWorkflowTarget; onClos
                           </div>
                           <Switch
                             id={inputId}
+                            aria-describedby={descriptionId}
                             checked={values[field.name] === true}
                             onCheckedChange={(checked) =>
                               setValues({ ...values, [field.name]: checked })
@@ -278,6 +282,7 @@ export function StartWorkflowDialog(props: { target: StartWorkflowTarget; onClos
                         {description}
                         <Textarea
                           id={inputId}
+                          aria-describedby={descriptionId}
                           rows={field.type === "number" || field.optional ? 1 : 3}
                           inputMode={field.type === "number" ? "decimal" : undefined}
                           aria-invalid={message !== null || undefined}

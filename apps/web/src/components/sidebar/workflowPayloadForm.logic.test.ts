@@ -125,6 +125,71 @@ ${definition(`{ version: 1, payload: Payload }`)}`;
     expect(readWorkflowPayloadShape(required, "release")).toEqual({ kind: "json" });
   });
 
+  it("reads what a pipe does to a field", () => {
+    const field = (schema: string) =>
+      readWorkflowPayloadShape(
+        definition(`{ payload: Schema.Struct({ a: ${schema}, b: Schema.String }) }`),
+        "release",
+      );
+    const b = { name: "b", type: "string", optional: false };
+    expect(field("Schema.String.pipe(Schema.optional)")).toEqual({
+      kind: "fields",
+      fields: [{ name: "a", type: "string", optional: true }, b],
+    });
+    expect(field("Schema.String.pipe(Schema.optionalKey)")).toEqual({
+      kind: "fields",
+      fields: [{ name: "a", type: "string", optional: true }, b],
+    });
+    expect(field("Schema.String.pipe(Schema.NullOr)")).toEqual({
+      kind: "fields",
+      fields: [{ name: "a", type: "string", optional: false, nullable: true }, b],
+    });
+    expect(
+      field("Schema.Number.pipe(Schema.optional, Schema.annotate({ description: 'd' }))"),
+    ).toEqual({
+      kind: "fields",
+      fields: [{ name: "a", type: "number", optional: true, description: "d" }, b],
+    });
+    expect(field("Schema.String.pipe(Schema.Array)")).toEqual({ kind: "json" });
+    expect(field("Schema.optional(Schema.String.pipe(Schema.Array))")).toEqual({
+      kind: "fields",
+      fields: [b],
+    });
+  });
+
+  it("reads the named struct in scope, not one commented out or in another function", () => {
+    const commented = `// const P = Schema.Struct({ old: Schema.Number })
+const P = Schema.Struct({ a: Schema.String });
+workflow("w", { payload: P }, run);`;
+    const shadowed = `function f() { const P = Schema.Struct({ z: Schema.Boolean }); }
+const P = Schema.Struct({ a: Schema.String });
+workflow("w", { payload: P }, run);`;
+    const shorthand = `const payload = Schema.Struct({ a: Schema.String });
+workflow("w", { payload }, run);`;
+    for (const source of [commented, shadowed, shorthand]) {
+      expect(readWorkflowPayloadShape(source, "w")).toEqual({
+        kind: "fields",
+        fields: [{ name: "a", type: "string", optional: false }],
+      });
+    }
+  });
+
+  it("reads only the description key and resolves its escapes", () => {
+    const source = definition(`{
+      payload: Schema.Struct({
+        a: Schema.String.annotate({ examples: ["description: 'x'"], description: "real" }),
+        b: Schema.String.annotate({ description: "a\\nb \\u00e9 \\\\ it\\'s" }),
+      }),
+    }`);
+    expect(readWorkflowPayloadShape(source, "release")).toEqual({
+      kind: "fields",
+      fields: [
+        { name: "a", type: "string", optional: false, description: "real" },
+        { name: "b", type: "string", optional: false, description: "a\nb é \\ it's" },
+      ],
+    });
+  });
+
   it("reads a named struct with annotated and commented fields", () => {
     const source = `
 /** What a run is started with. */
