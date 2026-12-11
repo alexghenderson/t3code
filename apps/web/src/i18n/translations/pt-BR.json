@@ -23102,6 +23102,11 @@
   "539225bd885c1386": "Execuções de workflow guardadas não podem ir em uma resposta",
   "2a772b1cd2d1662e": "A execução do workflow anexada está em outra máquina",
   "c970ee706649f46a": "Nenhuma máquina consegue ler todas as execuções de workflow anexadas. Escolha uma máquina no editor de mensagens ou remova as execuções.",
+  "9a13449e058b124a": "Abrir definição",
+  "e50aaf15544d0641": "ID da execução",
+  "3c15373298072f90": "Nome do workflow",
+  "2d465f8d154e02e1": "Retomar execução",
+  "130564797724f450": "Parar execução",
   "e82d8349bc68f3a9": "Copiar ID da execução",
   "a9bf9a36b20fcd22": "Copiar nome do workflow"
 }

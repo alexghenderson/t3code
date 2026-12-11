@@ -23086,6 +23086,11 @@
   "539225bd885c1386": "Las ejecuciones de flujos de trabajo del stash no pueden ir en una respuesta",
   "2a772b1cd2d1662e": "La ejecución del flujo de trabajo adjunta está en otra máquina",
   "c970ee706649f46a": "Ninguna máquina puede leer todas las ejecuciones de flujo de trabajo adjuntas. Elige una máquina en el cuadro de mensaje o quita las ejecuciones.",
+  "9a13449e058b124a": "Abrir definición",
+  "e50aaf15544d0641": "ID de ejecución",
+  "3c15373298072f90": "Nombre del flujo de trabajo",
+  "2d465f8d154e02e1": "Reanudar ejecución",
+  "130564797724f450": "Detener ejecución",
   "e82d8349bc68f3a9": "Copiar ID de ejecución",
   "a9bf9a36b20fcd22": "Copiar nombre del flujo de trabajo"
 }
