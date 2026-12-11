@@ -1,7 +1,13 @@
-import type { WorkflowRunsSnapshot } from "@t3tools/contracts";
+import { workflowReferencePullRequest } from "@t3tools/client-runtime/workflows";
+import { ProjectId, type WorkflowRunSubject, type WorkflowRunsSnapshot } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { workflowInboxNext, workflowInboxRows } from "./workflowInbox.logic";
+import {
+  workflowInboxNext,
+  workflowInboxRows,
+  workflowLinkReference,
+  workflowPaneReference,
+} from "./workflowInbox.logic";
 
 const run = (runId: string, title: string, url: string) => ({
   runId,
@@ -70,5 +76,67 @@ describe("workflow inbox queue", () => {
     // The last row resolved: the nearest open one before it.
     expect(workflowInboxNext(rows, c, (key) => key === a)).toBe(a);
     expect(workflowInboxNext(rows, c, () => false)).toBeNull();
+  });
+});
+
+describe("workflow links", () => {
+  const pullRequest: WorkflowRunSubject = {
+    kind: "pullRequest",
+    key: JSON.stringify(["github.com", "acme/app", 12]),
+    address: { projectId: "project-1", host: "github.com", repository: "acme/app", number: 12 },
+    title: "Fix crash",
+    url: "https://github.com/acme/app/pull/12",
+  };
+  const page: WorkflowRunSubject = {
+    kind: "url",
+    key: "https://example.com/report",
+    address: { url: "https://example.com/report" },
+    title: "Report",
+    url: "https://example.com/report",
+  };
+  const references = [page, pullRequest];
+  const nowhere = () => null;
+  const elsewhere = (url: string) =>
+    url.includes("/other/")
+      ? { projectId: ProjectId.make("project-2"), repository: "acme/other", number: 3 }
+      : null;
+
+  it("finds the run's own pull request however the link names it", () => {
+    for (const url of [
+      "https://github.com/acme/app/pull/12",
+      "https://github.com/acme/app/pull/12/",
+      "https://github.com/acme/app/pull/12#issuecomment-1",
+      "https://github.com/acme/app/pull/12/files#diff-abc",
+      "https://github.com/ACME/App/pull/12",
+    ]) {
+      expect(workflowLinkReference(references, url, nowhere)).toBe(pullRequest);
+    }
+  });
+
+  it("opens nothing for a link to a page the app has no view of", () => {
+    expect(workflowLinkReference(references, "https://example.com/report", nowhere)).toBeNull();
+    expect(workflowLinkReference(references, "https://github.com/acme/app", elsewhere)).toBeNull();
+  });
+
+  it("opens a pull request the run does not list by its address, which the pane reads back", () => {
+    const url = "https://github.com/acme/other/pull/3#discussion";
+    const linked = workflowLinkReference(references, url, elsewhere);
+    expect(linked).toMatchObject({
+      kind: "pullRequest",
+      key: "https://github.com/acme/other/pull/3",
+    });
+    expect(workflowReferencePullRequest(linked!)).toEqual({
+      projectId: "project-2",
+      repository: "acme/other",
+      number: 3,
+    });
+    expect(workflowLinkReference(references, url, nowhere)).toBeNull();
+
+    const tab = { kind: linked!.kind, key: linked!.key };
+    expect(workflowPaneReference(references, tab, elsewhere)).toEqual(linked);
+    // A tab naming one the run no longer lists shows nothing.
+    expect(
+      workflowPaneReference([], { kind: pullRequest.kind, key: pullRequest.key }, elsewhere),
+    ).toBeNull();
   });
 });
