@@ -682,7 +682,10 @@ function useChatMarkdownState(
   // Markdown outside a thread opens web links in the browser of the thread its host names.
   const browserThreadRef = threadRef ?? linkHost?.browserThreadRef ?? undefined;
   const canBrowse = threadRef === undefined ? browserThreadRef !== undefined : canOperatePreview;
-  const showOffscreenPanel = use(OffscreenThreadPanelContext);
+  const offscreenPanel = use(OffscreenThreadPanelContext);
+  const showOffscreenPanel = offscreenPanel?.showThreadPage;
+  // A transcript beside a workflow run has no panel on screen; the run's pane shows what it can.
+  const openLinkInPlace = linkHost?.openInPlace ?? offscreenPanel?.openInPlace;
   const isClientHost = useAtomValue(clientHostEnvironmentAtom(environmentId));
   const remoteOpen = useRemoteOpenResolution(environmentId);
   const downloadFile = useFileDownload(environmentId);
@@ -1161,7 +1164,7 @@ function useChatMarkdownState(
     expandMedia,
     fileLinkChip,
     browserThreadRef,
-    linkHost,
+    openLinkInPlace,
     sourceControlMedia,
     sourceControlMediaRepository,
     renderContextReference,
@@ -1416,7 +1419,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       fileLinkChip,
       renderContextReference,
       browserThreadRef,
-      linkHost,
+      openLinkInPlace,
     } = use(ChatMarkdownRendererContext);
     const text = use(ChatMarkdownTextContext);
     const citation = href ? parseAssistantCitationHref(href) : null;
@@ -1561,7 +1564,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
               !event.ctrlKey &&
               !event.shiftKey &&
               !event.altKey &&
-              linkHost?.openInPlace?.(href, event.currentTarget) === true
+              openLinkInPlace?.(href, event.currentTarget) === true
             ) {
               event.preventDefault();
               event.stopPropagation();
@@ -1723,7 +1726,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             confirmBeforeOpen={confirmBeforeOpen}
             startOpen={startDeferredLinkOpen}
             onOpenPullRequest={(targetUrl) =>
-              linkHost?.openInPlace?.(targetUrl, null) === true ||
+              openLinkInPlace?.(targetUrl, null) === true ||
               openChangeRequestLink(
                 {
                   metaKey: false,

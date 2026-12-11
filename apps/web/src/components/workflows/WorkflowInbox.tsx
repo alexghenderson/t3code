@@ -714,14 +714,16 @@ export function WorkflowInbox({
   const showThreadPage = useStableCallback((threadRef: ScopedThreadRef) =>
     openThreadPage(threadRef),
   );
+  const offscreenPanel = { showThreadPage, openInPlace };
   const linksHost = {
     runThread: ask?.question.thread ?? workflowRunLatestThread(detail.data?.steps),
     openInPlace,
   };
   // Nothing here shows a thread's right panel: a link opened in a thread's browser shows that
-  // thread's page, and a link to an item the pane shows opens it beside the run.
+  // thread's page, and a link to an item the pane shows opens it beside the run, from an agent's
+  // transcript too.
   const withLinks = (node: ReactNode) => (
-    <OffscreenThreadPanelContext value={showThreadPage}>
+    <OffscreenThreadPanelContext value={offscreenPanel}>
       <WorkflowLinksContext value={linksHost}>{node}</WorkflowLinksContext>
     </OffscreenThreadPanelContext>
   );
