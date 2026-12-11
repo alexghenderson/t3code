@@ -23083,5 +23083,7 @@
   "024c9d1be7e86505": "La ejecución del flujo de trabajo está en otra máquina",
   "bb57412f56a83330": "Suéltala en un hilo de la máquina que la ejecutó.",
   "f00311b4a9de9529": "Las ejecuciones de flujos de trabajo no pueden ir en una respuesta",
-  "539225bd885c1386": "Las ejecuciones de flujos de trabajo del stash no pueden ir en una respuesta"
+  "539225bd885c1386": "Las ejecuciones de flujos de trabajo del stash no pueden ir en una respuesta",
+  "2a772b1cd2d1662e": "La ejecución del flujo de trabajo adjunta está en otra máquina",
+  "c970ee706649f46a": "Ninguna máquina puede leer todas las ejecuciones de flujo de trabajo adjuntas. Elige una máquina en el cuadro de mensaje o quita las ejecuciones."
 }

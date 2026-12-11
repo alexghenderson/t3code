@@ -23099,5 +23099,7 @@
   "024c9d1be7e86505": "A execução do workflow está em outra máquina",
   "bb57412f56a83330": "Solte-a em uma thread na máquina que a executou.",
   "f00311b4a9de9529": "Execuções de workflow não podem ir em uma resposta",
-  "539225bd885c1386": "Execuções de workflow guardadas não podem ir em uma resposta"
+  "539225bd885c1386": "Execuções de workflow guardadas não podem ir em uma resposta",
+  "2a772b1cd2d1662e": "A execução do workflow anexada está em outra máquina",
+  "c970ee706649f46a": "Nenhuma máquina consegue ler todas as execuções de workflow anexadas. Escolha uma máquina no editor de mensagens ou remova as execuções."
 }

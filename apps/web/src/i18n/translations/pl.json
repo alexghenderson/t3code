@@ -24724,5 +24724,7 @@
   "024c9d1be7e86505": "Uruchomienie przepływu pracy jest na innym komputerze",
   "bb57412f56a83330": "Upuść je w wątku na komputerze, który je uruchomił.",
   "f00311b4a9de9529": "Uruchomień przepływów pracy nie można użyć w odpowiedzi",
-  "539225bd885c1386": "Odłożonych uruchomień przepływów pracy nie można użyć w odpowiedzi"
+  "539225bd885c1386": "Odłożonych uruchomień przepływów pracy nie można użyć w odpowiedzi",
+  "2a772b1cd2d1662e": "Załączone uruchomienie przepływu pracy jest na innym komputerze",
+  "c970ee706649f46a": "Żaden komputer nie może odczytać wszystkich załączonych uruchomień przepływu pracy. Wybierz komputer w kompozytorze albo usuń uruchomienia."
 }

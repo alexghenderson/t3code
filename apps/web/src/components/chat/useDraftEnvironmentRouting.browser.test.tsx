@@ -213,6 +213,7 @@ function setup() {
     providersByEnvironment: new Map([a, b].map((id) => [id, [provider]])),
     loadBalancingSettings: { loadBalancingWeights: {} },
     referencedThreadContexts: [],
+    referencedWorkflowRunContexts: [],
     activeProviderInstanceId: provider.instanceId,
     selectedProvider: provider.driver,
     composerHasAttachments: false,
