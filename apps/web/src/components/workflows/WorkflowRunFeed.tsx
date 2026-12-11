@@ -1,11 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-  type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import {
   EnvironmentId,
   ThreadId,
   type WorkflowQuestion,
@@ -37,7 +32,6 @@ import {
   type ReactNode,
 } from "react";
 
-import { requestConfirmDialog } from "../../confirmDialog";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
 import { useQuietThreadShell } from "../../state/entities";
@@ -53,7 +47,6 @@ import ChatMarkdown from "../ChatMarkdown";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   buildWorkflowFeed,
   buildWorkflowTimeline,
@@ -84,6 +77,7 @@ import type { WorkflowPaneTab } from "./workflowPane.logic";
 import { WorkflowReferenceChip } from "./WorkflowReferences";
 import { WorkflowRunCopyMenu } from "./WorkflowRunCopyMenu";
 import { useWorkflowLinks } from "./useWorkflowLinks";
+import { reportWorkflowFailure, useWorkflowRunCommands } from "./useWorkflowRunCommands";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
 
 /** An agent's thread, as a step names it: the linked environment it is in, or null for this one. */
@@ -99,17 +93,6 @@ const SAID_SHOWN = 320;
 const revealOnMount = (element: HTMLElement | null) => {
   element?.scrollIntoView({ block: "nearest" });
 };
-
-function reportFailure(title: string, result: AtomCommandResult<unknown, unknown>) {
-  if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-  toastManager.add(
-    stackedThreadToast({
-      type: "error",
-      title,
-      description: String(squashAtomCommandFailure(result)),
-    }),
-  );
-}
 
 // Reads the minute tick because the compiler caches a render-time Date.now() on the timestamp.
 function useNowMs(): number {
@@ -280,10 +263,8 @@ export function WorkflowRunFeed({
   const parent = listedParent ?? parentDetail.data?.run ?? null;
   const canResume = useAtomValue(serverEnvironment.resumeWorkflowRun.permissionAtom(environmentId));
   const canCancel = useAtomValue(serverEnvironment.cancelWorkflowRun.permissionAtom(environmentId));
-  const resume = useAtomCommand(serverEnvironment.resumeWorkflowRun, { label: "workflow resume" });
-  const cancel = useAtomCommand(serverEnvironment.cancelWorkflowRun, { label: "workflow cancel" });
+  const commands = useWorkflowRunCommands();
   const [busy, setBusy] = useState(false);
-  const target = { environmentId, input: { runId: run.runId } };
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(() => new Map());
   const answerDrafts = {
     get: (key: string) => drafts.get(key) ?? null,
@@ -298,22 +279,15 @@ export function WorkflowRunFeed({
   const resumeRun = async () => {
     if (busy) return;
     setBusy(true);
-    const result = await resume(target);
+    await commands.resume(environmentId, run);
     setBusy(false);
-    reportFailure(gt`Could not resume the run`, result);
   };
   const cancelRun = async () => {
     if (busy) return;
     // Busy while the dialog is up, so a second click does not open a second one.
     setBusy(true);
-    const confirmed = await (requestConfirmDialog(
-      gt`Cancel ${{ title: run.title }}? Its agents stop and the run cannot be resumed.`,
-      { variant: "destructive" },
-    ) ?? Promise.resolve(false));
-    if (!confirmed) return setBusy(false);
-    const result = await cancel(target);
+    await commands.cancel(environmentId, run);
     setBusy(false);
-    reportFailure(gt`Could not cancel the run`, result);
   };
   const ended = run.endedAt !== null;
   const ranMs = ended
@@ -1998,7 +1972,7 @@ function WorkflowQuestionCard({
       },
     });
     setBusy(false);
-    reportFailure(gt`Could not answer the question`, result);
+    reportWorkflowFailure(gt`Could not answer the question`, result);
   };
   return (
     <FeedCard tone="ask" label={view.title} reveal>

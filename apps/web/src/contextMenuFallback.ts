@@ -48,6 +48,12 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
       },
     },
   ],
+  "file-code": [
+    { tag: "path", attrs: { d: "M10 12.5 8 15l2 2.5" } },
+    { tag: "path", attrs: { d: "m14 12.5 2 2.5-2 2.5" } },
+    { tag: "path", attrs: { d: "M14 2v4a2 2 0 0 0 2 2h4" } },
+    { tag: "path", attrs: { d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" } },
+  ],
   "git-branch": [
     { tag: "line", attrs: { x1: "6", x2: "6", y1: "3", y2: "15" } },
     { tag: "circle", attrs: { cx: "18", cy: "6", r: "3" } },
@@ -114,6 +120,7 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
       },
     },
   ],
+  play: [{ tag: "polygon", attrs: { points: "6 3 20 12 6 21 6 3" } }],
   "refresh-cw": [
     { tag: "path", attrs: { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" } },
     { tag: "path", attrs: { d: "M21 3v5h-5" } },
@@ -172,12 +179,18 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
     { tag: "path", attrs: { d: "M3 5a2 2 0 0 0 2 2h3" } },
     { tag: "path", attrs: { d: "M3 3v13a2 2 0 0 0 2 2h3" } },
   ],
+  square: [{ tag: "rect", attrs: { width: "18", height: "18", x: "3", y: "3", rx: "2" } }],
   "text-search": [
     { tag: "path", attrs: { d: "M21 5H3" } },
     { tag: "path", attrs: { d: "M10 12H3" } },
     { tag: "path", attrs: { d: "M10 19H3" } },
     { tag: "circle", attrs: { cx: "17", cy: "15", r: "3" } },
     { tag: "path", attrs: { d: "m21 19-1.9-1.9" } },
+  ],
+  workflow: [
+    { tag: "rect", attrs: { width: "8", height: "8", x: "3", y: "3", rx: "2" } },
+    { tag: "path", attrs: { d: "M7 11v4a2 2 0 0 0 2 2h4" } },
+    { tag: "rect", attrs: { width: "8", height: "8", x: "13", y: "13", rx: "2" } },
   ],
   trash: [
     { tag: "path", attrs: { d: "M3 6h18" } },

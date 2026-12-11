@@ -4,7 +4,15 @@ import {
   workflowRunLists,
   type WorkflowRunNode,
 } from "@t3tools/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunsSnapshot } from "@t3tools/contracts";
+import type {
+  ContextMenuItem,
+  EnvironmentId,
+  WorkflowRun,
+  WorkflowRunsSnapshot,
+} from "@t3tools/contracts";
+import { msg } from "gt-react";
+
+import { m, type MessageResolver } from "../../i18n/messages";
 
 /** How many finished runs the sidebar keeps under Recent. */
 export const SIDEBAR_RECENT_WORKFLOW_RUNS = 5;
@@ -63,4 +71,73 @@ export function sidebarWorkflowSections(
     active: active.toSorted(byChange),
     recent: recent.toSorted(byChange).slice(0, recentLimit),
   };
+}
+
+export type WorkflowRunMenuId =
+  | "add-to-chat"
+  | "open-definition"
+  | "copy"
+  | "copy-run-id"
+  | "copy-workflow-name"
+  | "resume"
+  | "stop";
+
+export interface WorkflowRunMenuState {
+  readonly run: Pick<WorkflowRun, "status" | "endedAt" | "retired">;
+  /** A thread or draft on the run's environment is open, so its composer can take the run. */
+  readonly canAddToChat: boolean;
+  readonly canResume: boolean;
+  readonly canCancel: boolean;
+}
+
+/** A sidebar run's context menu. Opening the run is the row's own click. */
+export function buildWorkflowRunMenuItems(
+  state: WorkflowRunMenuState,
+  resolve: MessageResolver = m,
+): ReadonlyArray<ContextMenuItem<WorkflowRunMenuId>> {
+  const paused = state.run.status === "paused";
+  return [
+    ...(state.canAddToChat
+      ? [
+          {
+            id: "add-to-chat" as const,
+            label: resolve(msg("Add to chat")),
+            icon: "message-square-plus",
+          },
+        ]
+      : []),
+    { id: "open-definition", label: resolve(msg("Open definition")), icon: "file-code" },
+    {
+      id: "copy",
+      label: resolve(msg({ context: "submenu of things to copy" })`Copy`),
+      icon: "copy",
+      children: [
+        { id: "copy-run-id", label: resolve(msg("Run ID")), icon: "hash" },
+        { id: "copy-workflow-name", label: resolve(msg("Workflow name")), icon: "workflow" },
+      ],
+    },
+    ...(paused
+      ? [
+          {
+            id: "resume" as const,
+            label: resolve(msg("Resume run")),
+            icon: "play",
+            disabled: state.run.retired || !state.canResume,
+            separatorBefore: true,
+          },
+        ]
+      : []),
+    ...(state.run.endedAt === null
+      ? [
+          {
+            id: "stop" as const,
+            label: resolve(msg("Stop run")),
+            icon: "square",
+            destructive: true,
+            disabled: !state.canCancel,
+            ...(paused ? {} : { separatorBefore: true }),
+          },
+        ]
+      : []),
+  ];
 }

@@ -31,3 +31,13 @@ export const isSaveChord = (
   !event.shiftKey &&
   !event.altKey &&
   event.key.toLowerCase() === "s";
+
+/** The file that defines `name` at `version`, else the one that defines another version of it. */
+export function workflowDefinitionFileFor<
+  File extends { readonly workflows: ReadonlyArray<string> },
+>(files: ReadonlyArray<File>, name: string, version: number): File | undefined {
+  return (
+    files.find((candidate) => candidate.workflows.includes(`${name}@${version}`)) ??
+    files.find((candidate) => candidate.workflows.some((entry) => entry.startsWith(`${name}@`)))
+  );
+}
