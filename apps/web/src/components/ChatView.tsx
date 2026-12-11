@@ -790,6 +790,14 @@ export default function ChatView(props: ChatViewProps) {
       return draft.threadContexts.filter((record) => referenced.has(record.contextId));
     }),
   );
+  const referencedWorkflowRunContexts = useComposerDraftStore(
+    useShallow((store) => {
+      const draft = store.getComposerDraft(composerDraftTarget);
+      if (!draft?.workflowRunContexts.length) return [];
+      const referenced = new Set(collectInlineContextIds(draft.prompt));
+      return draft.workflowRunContexts.filter((record) => referenced.has(record.contextId));
+    }),
+  );
   const composerHasNonPromptContent = useComposerDraftStore((store) => {
     const draft = store.getComposerDraft(composerDraftTarget);
     return draft ? composerDraftHasUserContent({ ...draft, prompt: "" }) : false;
@@ -2142,6 +2150,7 @@ export default function ChatView(props: ChatViewProps) {
     providersByEnvironment,
     loadBalancingSettings,
     referencedThreadContexts,
+    referencedWorkflowRunContexts,
     activeProviderInstanceId,
     selectedProvider,
     composerHasAttachments,

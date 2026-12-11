@@ -12,6 +12,7 @@ import {
   resolveProjectProviderInstanceEnabled,
   type ScopedProjectRef,
   type ThreadContextRecord,
+  type WorkflowRunContextRecord,
 } from "@t3tools/contracts";
 import {
   scopedThreadKey,
@@ -59,6 +60,7 @@ interface DraftEnvironmentRoutingInput {
     readonly loadBalancingWeights: Readonly<Record<string, number>>;
   };
   readonly referencedThreadContexts: ReadonlyArray<ThreadContextRecord>;
+  readonly referencedWorkflowRunContexts: ReadonlyArray<WorkflowRunContextRecord>;
   readonly activeProviderInstanceId: ProviderInstanceId | null;
   readonly selectedProvider: ProviderDriverKind;
   readonly composerHasAttachments: boolean;
@@ -111,6 +113,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     providersByEnvironment,
     loadBalancingSettings,
     referencedThreadContexts,
+    referencedWorkflowRunContexts,
     activeProviderInstanceId,
     selectedProvider,
     composerHasAttachments,
@@ -139,6 +142,9 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
             environment?.connection.phase === "connected" &&
             (loadBalancingSettings.loadBalancingWeights[candidate.environmentId] ?? 50) > 0 &&
             referencedThreadContexts.every(
+              (record) => record.environmentId === candidate.environmentId,
+            ) &&
+            referencedWorkflowRunContexts.every(
               (record) => record.environmentId === candidate.environmentId,
             ) &&
             providersByEnvironment
@@ -266,6 +272,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           ...loadBalancingSendWarning({
             pending: false,
             threadContexts: referencedThreadContexts,
+            workflowRunContexts: referencedWorkflowRunContexts,
             candidateEnvironmentIds: loadBalancingCandidates,
           }),
         });

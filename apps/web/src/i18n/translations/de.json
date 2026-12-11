@@ -23158,5 +23158,7 @@
   "024c9d1be7e86505": "Workflow-Ausführung liegt auf einem anderen Rechner",
   "bb57412f56a83330": "Lege sie in einem Thread auf dem Rechner ab, der sie ausgeführt hat.",
   "f00311b4a9de9529": "Workflow-Ausführungen können nicht in eine Antwort aufgenommen werden",
-  "539225bd885c1386": "Abgelegte Workflow-Ausführungen können nicht in eine Antwort aufgenommen werden"
+  "539225bd885c1386": "Abgelegte Workflow-Ausführungen können nicht in eine Antwort aufgenommen werden",
+  "2a772b1cd2d1662e": "Angehängte Workflow-Ausführung liegt auf einem anderen Rechner",
+  "c970ee706649f46a": "Kein Rechner kann alle angehängten Workflow-Ausführungen lesen. Wähle im Eingabefeld einen Rechner oder entferne die Ausführungen."
 }

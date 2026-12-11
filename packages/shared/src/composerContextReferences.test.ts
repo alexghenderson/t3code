@@ -24,6 +24,7 @@ import {
   threadLinkContextReferences,
   toComposerContextId,
   workflowRunContextRecord,
+  workflowRunContextsOutsideEnvironment,
 } from "./composerContextReferences.ts";
 
 const ctx = (value: string) => value as ComposerContextId;
@@ -376,7 +377,26 @@ describe("provider projection", () => {
     expect(projected).toContain("workflow: triage (version 3)");
     expect(projected).toContain("runId: run_42");
     expect(projected).toContain("t3 workflow show run_42 --json");
+    expect(projected).toContain(
+      "this server's workflows folder (`workflows` under the T3 home, ~/.t3 by default, or the path in T3CODE_WORKFLOWS)",
+    );
+    expect(projected).not.toContain("~/.t3/workflows");
     expect(projected).not.toContain("t3_workflow");
+  });
+
+  it("scopes a workflow run's chip id by machine, since run ids repeat across machines", () => {
+    const run = { runId: "run_42", workflow: "triage", version: 3, title: "Nightly triage" };
+    const here = workflowRunContextRecord(EnvironmentId.make("environment-1"), run);
+    expect(workflowRunContextRecord(EnvironmentId.make("environment-1"), run).contextId).toBe(
+      here.contextId,
+    );
+    expect(workflowRunContextRecord(EnvironmentId.make("environment-2"), run).contextId).not.toBe(
+      here.contextId,
+    );
+    expect(here.contextId).toMatch(/^workflow-run_/);
+    expect(
+      parseComposerContextHref(formatComposerContextHref("workflow-run", here.contextId)),
+    ).toEqual({ kind: "workflow-run", contextId: here.contextId });
   });
 
   it("keeps fenced context link examples literal while projecting prose references", () => {
@@ -476,6 +496,31 @@ describe("threadContextsOutsideEnvironment", () => {
         linkedEnvironments: new Map([[linked.environmentId, "VPS"]]),
       }),
     ).toEqual([unlinked]);
+  });
+});
+
+describe("workflowRunContextsOutsideEnvironment", () => {
+  it("returns only referenced runs from other machines", () => {
+    const run = { runId: "run_1", workflow: "triage", version: 1, title: "Triage" };
+    const local = workflowRunContextRecord(EnvironmentId.make("env-local"), run);
+    const foreign = workflowRunContextRecord(EnvironmentId.make("env-foreign"), run);
+    const removed = workflowRunContextRecord(EnvironmentId.make("env-removed"), run);
+    const text = [local, foreign].map(formatComposerContextReference).join(" ");
+
+    expect(
+      workflowRunContextsOutsideEnvironment({
+        text,
+        records: [local, foreign, removed],
+        environmentId: local.environmentId,
+      }),
+    ).toEqual([foreign]);
+    expect(
+      workflowRunContextsOutsideEnvironment({
+        text: formatComposerContextReference(local),
+        records: [local, foreign],
+        environmentId: local.environmentId,
+      }),
+    ).toEqual([]);
   });
 });
 

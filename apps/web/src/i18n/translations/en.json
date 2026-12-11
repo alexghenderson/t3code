@@ -22797,5 +22797,7 @@
   "024c9d1be7e86505": "Workflow run is on another machine",
   "bb57412f56a83330": "Drop it into a thread on the machine that ran it.",
   "f00311b4a9de9529": "Workflow runs can't go in an answer",
-  "539225bd885c1386": "Stashed workflow runs can't go in an answer"
+  "539225bd885c1386": "Stashed workflow runs can't go in an answer",
+  "2a772b1cd2d1662e": "Attached workflow run is on another machine",
+  "c970ee706649f46a": "No machine can read every attached workflow run. Choose a machine in the composer or remove the runs."
 }
