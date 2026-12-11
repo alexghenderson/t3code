@@ -66,7 +66,7 @@ export function useWorkflowLinks(
 } {
   const gt = useGT();
   const host = use(WorkflowLinksContext);
-  const showThreadPage = use(OffscreenThreadPanelContext);
+  const offscreen = use(OffscreenThreadPanelContext);
   const target = thread ?? host?.runThread ?? null;
   const threadEnvironmentId =
     target?.environmentId == null ? environmentId : EnvironmentId.make(target.environmentId);
@@ -101,7 +101,7 @@ export function useWorkflowLinks(
     const result = await openUrlInPreview({ threadRef: browserThreadRef, url: href, openPreview });
     if (result._tag === "Success") {
       recordVisitForThread(browserThreadRef, href);
-      showThreadPage?.(browserThreadRef);
+      offscreen?.showThreadPage(browserThreadRef);
       return;
     }
     if (isAtomCommandInterrupted(result)) return;
