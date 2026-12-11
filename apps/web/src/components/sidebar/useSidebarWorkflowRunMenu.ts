@@ -6,9 +6,11 @@ import { msg } from "gt-react";
 import { type ComposerThreadTarget, useComposerDraftStore } from "../../composerDraftStore";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { m } from "../../i18n/messages";
+import { startDeferredChangeRequestLinkOpen } from "../../lib/openPullRequestLink";
 import { readLocalApi } from "../../localApi";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { serverEnvironment } from "../../state/server";
+import { environmentThreadDetails } from "../../state/threads";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { resolveThreadRouteTarget } from "../../threadRoutes";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -32,6 +34,13 @@ function composerOn(
   const session = useComposerDraftStore.getState().getDraftSession(target.draftId);
   if (!session || session.promotedTo) return null;
   return session.environmentId === environmentId ? target.draftId : null;
+}
+
+/** Whether the composer's thread waits on an answer to its agent's question, which takes no run. */
+function asksQuestion(composer: ComposerThreadTarget): boolean {
+  if (typeof composer === "string") return false;
+  const requests = appAtomRegistry.get(environmentThreadDetails.pendingRequestsAtom(composer));
+  return (requests?.userInputs.length ?? 0) > 0;
 }
 
 /** A sidebar run's right-click menu, read as it opens. */
@@ -59,7 +68,10 @@ export function useSidebarWorkflowRunMenu(): (
 
   const openDefinition = async (environmentId: EnvironmentId, entry: SidebarWorkflowRun) => {
     const { run } = entry.node;
+    // A slow lookup does not take the person back once they have moved on or opened another link.
+    const stillWanted = startDeferredChangeRequestLinkOpen();
     const files = await readDefinitions({ environmentId, input: {} });
+    if (!stillWanted()) return;
     const file =
       files._tag === "Success"
         ? workflowDefinitionFileFor(files.value.files, run.workflow, run.version)
@@ -98,6 +110,16 @@ export function useSidebarWorkflowRunMenu(): (
         switch (picked) {
           case "add-to-chat":
             if (composer === null) return;
+            // As a drop on the composer says: the answer to a question takes no run.
+            if (asksQuestion(composer)) {
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: m(msg("Workflow runs can't go in an answer")),
+                }),
+              );
+              return;
+            }
             useComposerDraftStore
               .getState()
               .addWorkflowRunContexts(composer, [workflowRunContextRecord(environmentId, run)], {

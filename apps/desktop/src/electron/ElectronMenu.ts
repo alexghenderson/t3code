@@ -86,6 +86,7 @@ function normalizeContextMenuItems(source: readonly ContextMenuItem[]): ContextM
       disabled: sourceItem.disabled === true,
       ...(sourceItem.separatorBefore === true ? { separatorBefore: true } : {}),
       ...(typeof sourceItem.checked === "boolean" ? { checked: sourceItem.checked } : {}),
+      ...(typeof sourceItem.icon === "string" ? { icon: sourceItem.icon } : {}),
       ...(typeof sourceItem.iconImage === "string" ? { iconImage: sourceItem.iconImage } : {}),
     };
 
@@ -198,7 +199,12 @@ export const make = Effect.gen(function* () {
           itemOption.icon = image.value;
         }
       }
-      if (item.destructive && (!item.children || item.children.length === 0)) {
+      // The trash marks a deletion; a destructive item naming another icon, such as a stop, is not one.
+      if (
+        item.destructive &&
+        (!item.children || item.children.length === 0) &&
+        (item.icon === undefined || item.icon.startsWith("trash"))
+      ) {
         const destructiveIcon = getDestructiveMenuIcon();
         if (Option.isSome(destructiveIcon)) {
           itemOption.icon = destructiveIcon.value;

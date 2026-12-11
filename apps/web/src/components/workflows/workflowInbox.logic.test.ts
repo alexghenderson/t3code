@@ -131,6 +131,17 @@ describe("workflow links", () => {
       number: 3,
     });
     expect(workflowLinkReference(references, url, nowhere)).toBeNull();
+    // Its other pages and a query are the same pull request, so the same tab.
+    for (const other of [
+      "https://github.com/acme/other/pull/3/files",
+      "https://github.com/acme/other/pull/3?notification_referrer_id=1",
+      "https://github.com/acme/other/pull/3/",
+    ]) {
+      expect(workflowLinkReference(references, other, elsewhere)).toMatchObject({
+        key: "https://github.com/acme/other/pull/3",
+        url: "https://github.com/acme/other/pull/3",
+      });
+    }
 
     const tab = { kind: linked!.kind, key: linked!.key };
     expect(workflowPaneReference(references, tab, elsewhere)).toEqual(linked);
