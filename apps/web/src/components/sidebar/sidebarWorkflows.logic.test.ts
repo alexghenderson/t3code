@@ -6,7 +6,7 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { sidebarWorkflowSections } from "./sidebarWorkflows.logic";
+import { buildWorkflowRunMenuItems, sidebarWorkflowSections } from "./sidebarWorkflows.logic";
 
 const at = (minute: number) => `2026-11-01T00:${String(minute).padStart(2, "0")}:00.000Z`;
 
@@ -109,5 +109,57 @@ describe("sidebarWorkflowSections", () => {
       primary,
       secondary,
     ]);
+  });
+});
+
+describe("buildWorkflowRunMenuItems", () => {
+  const menu = (fields: Partial<WorkflowRun>, canAddToChat = true, can = true) =>
+    buildWorkflowRunMenuItems({
+      run: run("r", fields),
+      canAddToChat,
+      canResume: can,
+      canCancel: can,
+    });
+  const ids = (items: ReturnType<typeof menu>) => items.map((item) => item.id);
+
+  it("offers resume only while paused and stop only until the run ends", () => {
+    expect(ids(menu({ status: "running" }))).toEqual([
+      "add-to-chat",
+      "open-definition",
+      "copy",
+      "stop",
+    ]);
+    expect(ids(menu({ status: "paused" }))).toEqual([
+      "add-to-chat",
+      "open-definition",
+      "copy",
+      "resume",
+      "stop",
+    ]);
+    expect(ids(menu({ status: "completed", endedAt: at(5) }))).toEqual([
+      "add-to-chat",
+      "open-definition",
+      "copy",
+    ]);
+  });
+
+  it("leaves out add to chat with no composer on the run's environment", () => {
+    expect(ids(menu({}, false))).not.toContain("add-to-chat");
+  });
+
+  it("disables resume for a retired version and both without permission", () => {
+    const retired = menu({ status: "paused", retired: true });
+    expect(retired.find((item) => item.id === "resume")?.disabled).toBe(true);
+    expect(retired.find((item) => item.id === "stop")?.disabled).toBe(false);
+    const readOnly = menu({ status: "paused" }, true, false);
+    expect(readOnly.filter((item) => item.disabled).map((item) => item.id)).toEqual([
+      "resume",
+      "stop",
+    ]);
+  });
+
+  it("copies the run id or the workflow name", () => {
+    const copy = menu({}).find((item) => item.id === "copy");
+    expect(copy?.children?.map((item) => item.id)).toEqual(["copy-run-id", "copy-workflow-name"]);
   });
 });

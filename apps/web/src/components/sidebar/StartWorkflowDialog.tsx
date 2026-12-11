@@ -30,6 +30,7 @@ import {
 import { Label } from "../ui/label";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
+import { workflowDefinitionFileFor } from "../workflows/WorkflowDefinitionEditor.logic";
 import {
   readWorkflowPayloadShape,
   readWorkflowStartOutput,
@@ -62,11 +63,7 @@ function usePayloadShape(target: StartWorkflowTarget): WorkflowPayloadShape | nu
   );
   if (files.data === null) return files.error === null ? null : { kind: "json" };
   const { name, version } = target.workflow;
-  const file =
-    files.data.files.find((candidate) => candidate.workflows.includes(`${name}@${version}`)) ??
-    files.data.files.find((candidate) =>
-      candidate.workflows.some((entry) => entry.startsWith(`${name}@`)),
-    );
+  const file = workflowDefinitionFileFor(files.data.files, name, version);
   return file === undefined ? { kind: "json" } : readWorkflowPayloadShape(file.source, name);
 }
 

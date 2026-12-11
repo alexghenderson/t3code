@@ -24727,6 +24727,11 @@
   "539225bd885c1386": "Odłożonych uruchomień przepływów pracy nie można użyć w odpowiedzi",
   "2a772b1cd2d1662e": "Załączone uruchomienie przepływu pracy jest na innym komputerze",
   "c970ee706649f46a": "Żaden komputer nie może odczytać wszystkich załączonych uruchomień przepływu pracy. Wybierz komputer w kompozytorze albo usuń uruchomienia.",
+  "9a13449e058b124a": "Otwórz definicję",
+  "e50aaf15544d0641": "Identyfikator uruchomienia",
+  "3c15373298072f90": "Nazwa przepływu pracy",
+  "2d465f8d154e02e1": "Wznów uruchomienie",
+  "130564797724f450": "Zatrzymaj uruchomienie",
   "e82d8349bc68f3a9": "Kopiuj identyfikator uruchomienia",
   "a9bf9a36b20fcd22": "Kopiuj nazwę przepływu pracy"
 }

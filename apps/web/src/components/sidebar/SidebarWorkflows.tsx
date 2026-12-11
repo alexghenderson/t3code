@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { workflowRunState, type WorkflowRunTone } from "@t3tools/client-runtime/workflows";
-import type { WorkflowRunsSnapshot } from "@t3tools/contracts";
+import type { ContextMenuSource, WorkflowRunsSnapshot } from "@t3tools/contracts";
 import { workflowRunContextRecord } from "@t3tools/shared/composerContextReferences";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
@@ -10,6 +10,7 @@ import { useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon, PlusIcon, WorkflowIcon } from "lucide-react";
 import { memo, type ReactNode, useState } from "react";
 
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
@@ -27,6 +28,7 @@ import { useSidebarMobile } from "../ui/sidebar";
 import { useWorkflowEnvironmentIds } from "../workflows/useWorkflowEnvironmentIds";
 import { type SidebarWorkflowRun, sidebarWorkflowSections } from "./sidebarWorkflows.logic";
 import { StartWorkflowDialog, type StartWorkflowTarget } from "./StartWorkflowDialog";
+import { useSidebarWorkflowRunMenu } from "./useSidebarWorkflowRunMenu";
 
 const EXPANDED_KEY = "t3code:sidebar:workflows-expanded";
 const GROUP_EXPANDED_KEY = (id: string) => `t3code:sidebar:workflows-expanded:${id}`;
@@ -74,6 +76,7 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
   const { environments } = useEnvironments();
   const [startTarget, setStartTarget] = useState<StartWorkflowTarget | null>(null);
   const { isMobile, setOpenMobile } = useSidebarMobile();
+  const openRunMenu = useSidebarWorkflowRunMenu();
 
   const sources = live.flatMap(({ environmentId, result }) => {
     const snapshot: WorkflowRunsSnapshot | null = Option.getOrNull(AsyncResult.value(result));
@@ -213,6 +216,7 @@ const SidebarWorkflowsSection = memo(function SidebarWorkflowsSection(props: {
                   nowMs={nowMs}
                   isOpen={openRunKey === entry.key}
                   onOpen={openRun}
+                  onContextMenu={openRunMenu}
                 />
               ))}
             </SidebarWorkflowGroup>
@@ -266,6 +270,11 @@ const SidebarWorkflowRunRow = memo(function SidebarWorkflowRunRow(props: {
   nowMs: number;
   isOpen: boolean;
   onOpen: (entry: SidebarWorkflowRun) => void;
+  onContextMenu: (
+    entry: SidebarWorkflowRun,
+    position: { readonly x: number; readonly y: number },
+    source: ContextMenuSource,
+  ) => void;
 }) {
   const m = useMessages();
   const { run } = props.entry.node;
@@ -277,6 +286,15 @@ const SidebarWorkflowRunRow = memo(function SidebarWorkflowRunRow(props: {
       type="button"
       aria-current={props.isOpen ? "page" : undefined}
       onClick={() => props.onOpen(props.entry)}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        props.onContextMenu(
+          props.entry,
+          { x: event.clientX, y: event.clientY },
+          contextMenuSourceOf(event),
+        );
+      }}
+      onKeyDown={openContextMenuFromKeyboard}
       // Dropped on a composer, the run becomes a context chip.
       draggable
       onDragStart={(event) => {
