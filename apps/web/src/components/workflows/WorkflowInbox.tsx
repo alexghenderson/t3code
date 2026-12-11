@@ -69,6 +69,7 @@ import {
   WorkflowReferencePanel,
 } from "./WorkflowReferences";
 import WorkflowThreadPane, { useOpenThreadPage } from "./WorkflowThreadPane";
+import { WorkflowRunCopyMenu } from "./WorkflowRunCopyMenu";
 import { useWorkflowLinks, WorkflowLinksContext } from "./useWorkflowLinks";
 import {
   RelativeLabel,
@@ -1771,6 +1772,7 @@ function InboxPreview({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <WorkflowRunCopyMenu runId={row.runId} workflow={run?.workflow ?? null} />
           <Button
             size="compact"
             variant="ghost"

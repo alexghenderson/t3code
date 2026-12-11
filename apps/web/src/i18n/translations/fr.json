@@ -23196,5 +23196,7 @@
   "f00311b4a9de9529": "Les exécutions de workflow ne peuvent pas aller dans une réponse",
   "539225bd885c1386": "Les exécutions de workflow mises de côté ne peuvent pas aller dans une réponse",
   "2a772b1cd2d1662e": "L’exécution de workflow jointe se trouve sur une autre machine",
-  "c970ee706649f46a": "Aucune machine ne peut lire toutes les exécutions de workflow jointes. Choisissez une machine dans la zone de saisie ou retirez les exécutions."
+  "c970ee706649f46a": "Aucune machine ne peut lire toutes les exécutions de workflow jointes. Choisissez une machine dans la zone de saisie ou retirez les exécutions.",
+  "e82d8349bc68f3a9": "Copier l’ID d’exécution",
+  "a9bf9a36b20fcd22": "Copier le nom du workflow"
 }

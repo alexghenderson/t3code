@@ -23160,5 +23160,7 @@
   "f00311b4a9de9529": "Workflow-Ausführungen können nicht in eine Antwort aufgenommen werden",
   "539225bd885c1386": "Abgelegte Workflow-Ausführungen können nicht in eine Antwort aufgenommen werden",
   "2a772b1cd2d1662e": "Angehängte Workflow-Ausführung liegt auf einem anderen Rechner",
-  "c970ee706649f46a": "Kein Rechner kann alle angehängten Workflow-Ausführungen lesen. Wähle im Eingabefeld einen Rechner oder entferne die Ausführungen."
+  "c970ee706649f46a": "Kein Rechner kann alle angehängten Workflow-Ausführungen lesen. Wähle im Eingabefeld einen Rechner oder entferne die Ausführungen.",
+  "e82d8349bc68f3a9": "Ausführungs-ID kopieren",
+  "a9bf9a36b20fcd22": "Workflow-Namen kopieren"
 }
