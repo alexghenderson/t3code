@@ -85,7 +85,10 @@ import {
   environmentContextRecord,
   terminalContextReference,
 } from "./lib/composerContextRecords";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+import {
+  threadContextRecord,
+  workflowRunContextRecord,
+} from "@t3tools/shared/composerContextReferences";
 import { formatTerminalContextReference, type TerminalContextDraft } from "./lib/terminalContext";
 import { createDeferredStorage } from "./lib/storage";
 
@@ -678,6 +681,53 @@ describe("composerDraftStore environment contexts", () => {
         environmentId: "environment-vps",
       },
     ]);
+  });
+});
+
+describe("composerDraftStore workflow run contexts", () => {
+  const threadId = ThreadId.make("thread-with-run");
+  const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
+  const run = workflowRunContextRecord(TEST_ENVIRONMENT_ID, {
+    runId: "run_42",
+    workflow: "triage",
+    version: 3,
+    title: "Nightly [triage]",
+  });
+
+  beforeEach(resetComposerDraftStore);
+
+  it("attaches a run once, survives persistence, and sends its record", () => {
+    const store = useComposerDraftStore.getState();
+    store.setPrompt(threadRef, "Why did");
+    store.addWorkflowRunContexts(threadRef, [run]);
+    store.addWorkflowRunContexts(threadRef, [{ ...run, title: "renamed" }]);
+
+    const draft = draftFor(threadId, TEST_ENVIRONMENT_ID);
+    expect(draft?.workflowRunContexts).toEqual([run]);
+    expect(run.label).toBe("Nightly triage");
+    expect(draft?.prompt).toBe(
+      `Why did [${run.label}](t3-context://v1/workflow-run/${run.contextId}) `,
+    );
+
+    const merge = useComposerDraftStore.persist.getOptions().merge!;
+    const hydrated = merge(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    const restored = hydrated.draftsByThreadKey[scopedThreadKey(threadRef)];
+    expect(restored?.workflowRunContexts).toEqual([run]);
+    expect(restored?.prompt).toBe(draft?.prompt);
+
+    expect(
+      buildMessageContext({
+        terminalContexts: [],
+        reviewComments: [],
+        previewAnnotations: [],
+        workflowRunContexts: restored?.workflowRunContexts ?? [],
+      })?.records,
+    ).toEqual([run]);
   });
 });
 

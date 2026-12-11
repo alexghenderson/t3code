@@ -12,6 +12,7 @@ import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
   formatComposerContextHref,
+  formatComposerContextReference,
   isImageReferencesOnly,
   parseComposerContextHref,
   projectComposerContextForProvider,
@@ -22,6 +23,7 @@ import {
   threadContextsOutsideEnvironment,
   threadLinkContextReferences,
   toComposerContextId,
+  workflowRunContextRecord,
 } from "./composerContextReferences.ts";
 
 const ctx = (value: string) => value as ComposerContextId;
@@ -356,6 +358,25 @@ describe("provider projection", () => {
     expect(projected).toContain("pass this environmentId to t3_thread_handoff");
     expect(projected).toContain("link it if needed with t3_environment_link");
     expect(projected).not.toMatch(/https?:/);
+  });
+
+  it("projects an attached workflow run as its identity and the CLI command that reads it", () => {
+    const record = workflowRunContextRecord(EnvironmentId.make("environment-1"), {
+      runId: "run_42",
+      workflow: "triage",
+      version: 3,
+      title: "Nightly triage",
+    });
+    const projected = projectComposerContextForProvider({
+      text: `Why did ${formatComposerContextReference(record)} fail?`,
+      records: [record],
+    });
+    expect(projected).toContain(`[Workflow run: Nightly triage; ref=${record.contextId}]`);
+    expect(projected).toContain(`<context kind="workflow-run" id="${record.contextId}">`);
+    expect(projected).toContain("workflow: triage (version 3)");
+    expect(projected).toContain("runId: run_42");
+    expect(projected).toContain("t3 workflow show run_42 --json");
+    expect(projected).not.toContain("t3_workflow");
   });
 
   it("keeps fenced context link examples literal while projecting prose references", () => {

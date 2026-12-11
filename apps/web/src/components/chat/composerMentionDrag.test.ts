@@ -1,8 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 
+import { EnvironmentId } from "@t3tools/contracts";
+import { workflowRunContextRecord } from "@t3tools/shared/composerContextReferences";
+
 import {
   COMPOSER_MENTION_DRAG_TYPE,
+  COMPOSER_WORKFLOW_RUN_DRAG_TYPE,
   type ComposerMentionDropHost,
+  encodeWorkflowRunDragPayload,
   makeComposerMentionDragHandlers,
 } from "./composerMentionDrag.ts";
 
@@ -40,6 +45,7 @@ const makeHost = (insertResult = true) => {
       log.push(`pr:${pullRequest.number}`);
       return insertResult;
     },
+    attachWorkflowRun: (record) => void log.push(`run:${record.runId}`),
     setDragActive: (active) => void log.push(`active:${active}`),
     onInsertRejected: () => void log.push("rejected"),
   };
@@ -56,5 +62,32 @@ describe("makeComposerMentionDragHandlers", () => {
     handlers.onDrop(event);
     expect(calls).toEqual([]);
     expect(log).toEqual([]);
+  });
+
+  it("attaches a dropped workflow run", () => {
+    const { host, log } = makeHost();
+    const record = workflowRunContextRecord(EnvironmentId.make("environment-1"), {
+      runId: "run_42",
+      workflow: "triage",
+      version: 3,
+      title: "Nightly triage",
+    });
+    const { event } = makeDragEvent({
+      format: COMPOSER_WORKFLOW_RUN_DRAG_TYPE,
+      mention: encodeWorkflowRunDragPayload(record),
+    });
+    makeComposerMentionDragHandlers(host).onDrop(event);
+    expect(log).toEqual(["active:false", "run:run_42"]);
+  });
+
+  it("claims but ignores a malformed workflow run", () => {
+    const { host, log } = makeHost();
+    const { event, calls } = makeDragEvent({
+      format: COMPOSER_WORKFLOW_RUN_DRAG_TYPE,
+      mention: JSON.stringify({ kind: "workflow-run", runId: "run_42" }),
+    });
+    makeComposerMentionDragHandlers(host).onDrop(event);
+    expect(calls).toContain("preventDefault");
+    expect(log).toEqual(["active:false"]);
   });
 });

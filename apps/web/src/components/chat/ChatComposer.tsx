@@ -39,6 +39,7 @@ import type {
   PreviewAnnotationPayload,
   ThreadContextRecord,
   EnvironmentContextRecord,
+  WorkflowRunContextRecord,
   ResolvedKeybindingsConfig,
   RuntimeMode,
   RuntimeRequestId,
@@ -418,6 +419,7 @@ export interface ChatComposerHandle {
     reviewComments: ReviewCommentContext[];
     threadContexts: ThreadContextRecord[];
     environmentContexts: EnvironmentContextRecord[];
+    workflowRunContexts: WorkflowRunContextRecord[];
     selectedPromptEffort: string | null;
     selectedModelSelection: ModelSelection;
     multipleModelSelections: ReadonlyArray<ModelSelection> | null;
@@ -848,6 +850,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerReviewComments = composerDraft.reviewComments;
   const composerThreadContexts = attachmentDraft.threadContexts;
   const composerEnvironmentContexts = composerDraft.environmentContexts;
+  const composerWorkflowRunContexts = composerDraft.workflowRunContexts;
   const {
     pendingSnapShotAnimations,
     pendingSnapShotIds,
@@ -943,6 +946,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     previewAnnotations: composerPreviewAnnotations,
     threadContexts: composerThreadContexts,
     environmentContexts: composerEnvironmentContexts,
+    workflowRunContexts: composerWorkflowRunContexts,
     images: composerImages,
     files: composerFiles,
     existingAttachments: activeEditingQueuedAttachments ?? undefined,
@@ -1327,7 +1331,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerPreviewAnnotations.length +
       composerReviewComments.length +
       composerThreadContexts.length +
-      composerEnvironmentContexts.length,
+      composerEnvironmentContexts.length +
+      composerWorkflowRunContexts.length,
   });
   const composerTriggerKind = composerTrigger?.kind ?? null;
   const compactSlashCommandAvailable =
@@ -1523,6 +1528,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const setComposerDraftEnvironmentContexts = useComposerDraftStore(
     (store) => store.setEnvironmentContexts,
   );
+  const addComposerDraftWorkflowRunContexts = useComposerDraftStore(
+    (store) => store.addWorkflowRunContexts,
+  );
+  const setComposerDraftWorkflowRunContexts = useComposerDraftStore(
+    (store) => store.setWorkflowRunContexts,
+  );
   const buildContextClipboardFragment = (contextIds: ReadonlyArray<string>): string | null => {
     const wanted = new Set(contextIds);
     const copiedFiles = new Map<string, File>();
@@ -1540,6 +1551,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         .map(terminalContextRecord),
       ...composerThreadContexts.filter((record) => wanted.has(record.contextId)),
       ...composerEnvironmentContexts.filter((record) => wanted.has(record.contextId)),
+      ...composerWorkflowRunContexts.filter((record) => wanted.has(record.contextId)),
       ...composerReviewComments
         .filter((c) => wanted.has(reviewCommentContextId(c.id)))
         .map(reviewCommentContextRecord),
@@ -1947,6 +1959,28 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       restoredEnvironments.length > 0
     ) {
       setComposerDraftEnvironmentContexts(composerDraftTarget, nextEnvironments);
+    }
+
+    const liveWorkflowRunIds = new Set<string>(
+      composerWorkflowRunContexts.map((record) => record.contextId),
+    );
+    const restoredWorkflowRuns = [...referenced].flatMap((contextId) => {
+      if (liveWorkflowRunIds.has(contextId)) return [];
+      const record = retained.workflowRuns.get(contextId);
+      return record ? [record] : [];
+    });
+    const nextWorkflowRuns = [
+      ...composerWorkflowRunContexts.filter((record) => referenced.has(record.contextId)),
+      ...restoredWorkflowRuns,
+    ];
+    for (const record of composerWorkflowRunContexts) {
+      if (!referenced.has(record.contextId)) retained.workflowRuns.set(record.contextId, record);
+    }
+    if (
+      nextWorkflowRuns.length !== composerWorkflowRunContexts.length ||
+      restoredWorkflowRuns.length > 0
+    ) {
+      setComposerDraftWorkflowRunContexts(composerDraftTarget, nextWorkflowRuns);
     }
 
     for (const comment of composerReviewComments) {
@@ -2530,6 +2564,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       reviewComments: latestDraft.reviewComments,
                       threadContexts: latestDraft.threadContexts,
                       environmentContexts: latestDraft.environmentContexts,
+                      workflowRunContexts: latestDraft.workflowRunContexts,
                     }
                   : {}),
                 prompt: transcribedText,
@@ -2807,6 +2842,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setComposerDraftPrompt,
       setComposerDraftThreadContexts,
       setComposerDraftEnvironmentContexts,
+      setComposerDraftWorkflowRunContexts,
       setComposerCursor,
       setComposerTrigger,
       setComposerHighlightedItemId,
@@ -2979,7 +3015,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerPreviewAnnotations.length === 0 &&
     composerReviewComments.length === 0 &&
     composerThreadContexts.length === 0 &&
-    composerEnvironmentContexts.length === 0;
+    composerEnvironmentContexts.length === 0 &&
+    composerWorkflowRunContexts.length === 0;
   const codexFeedbackOffered = selectedProvider === "codex" && multipleModelSelections === null;
   const commandRunsLocally = composerRunsDraftLocally({
     text: prompt,
@@ -3584,6 +3621,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       return inserted;
     },
+    attachWorkflowRun: (record) => {
+      if (record.environmentId !== environmentId) {
+        toastManager.add({
+          type: "error",
+          title: gt`Workflow run is on another machine`,
+          description: gt`Drop it into a thread on the machine that ran it.`,
+        });
+        return;
+      }
+      if (pendingUserInputs.length > 0 || activePendingProgress !== null) {
+        toastManager.add({ type: "error", title: gt`Workflow runs can't go in an answer` });
+        return;
+      }
+      addComposerDraftWorkflowRunContexts(composerDraftTarget, [record]);
+    },
     setDragActive: setIsDragOverComposer,
     onInsertRejected: () => {
       toastManager.add({
@@ -4018,6 +4070,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         reviewComments: composerReviewComments,
         threadContexts: composerThreadContexts,
         environmentContexts: composerEnvironmentContexts,
+        workflowRunContexts: composerWorkflowRunContexts,
         selectedPromptEffort,
         selectedModelSelection,
         multipleModelSelections:
@@ -4093,6 +4146,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerReviewComments,
       composerThreadContexts,
       composerEnvironmentContexts,
+      composerWorkflowRunContexts,
       focusComposer,
       environmentId,
       primaryEnvironmentId,

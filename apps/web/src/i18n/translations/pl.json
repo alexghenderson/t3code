@@ -24717,5 +24717,12 @@
   "cae9a2562d292fb2": "Usuwane po wylogowaniu z T3 Connect lub zmianie konta.",
   "d26940b4c84bc412": "Nie udało się sparować bezpośrednio",
   "cf60d69dc03bf548": "Podczas parowania ta trasa została zmieniona lub usunięta.",
-  "7fb949a3145125c8": "Parowanie…"
+  "7fb949a3145125c8": "Parowanie…",
+  "eac5012f57df15d5": ["Uruchomienie przepływu pracy, ", ["title"]],
+  "5a198294e83dfa3f": "To uruchomienie jest na innym komputerze, więc agent tego wątku nie może go odczytać.",
+  "0917dd48a555f095": ["Przepływ pracy ", ["workflow"], ", wersja ", ["version"]],
+  "024c9d1be7e86505": "Uruchomienie przepływu pracy jest na innym komputerze",
+  "bb57412f56a83330": "Upuść je w wątku na komputerze, który je uruchomił.",
+  "f00311b4a9de9529": "Uruchomień przepływów pracy nie można użyć w odpowiedzi",
+  "539225bd885c1386": "Odłożonych uruchomień przepływów pracy nie można użyć w odpowiedzi"
 }

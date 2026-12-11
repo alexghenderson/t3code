@@ -4,6 +4,7 @@ import type {
   EnvironmentContextRecord,
   PreviewAnnotationPayload,
   ThreadContextRecord,
+  WorkflowRunContextRecord,
 } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 
@@ -35,6 +36,7 @@ export interface RetainedContextPayloads extends RetainedAttachmentContextPayloa
   reviewComments: Map<string, ReviewCommentContext>;
   threads: Map<string, ThreadContextRecord>;
   environments: Map<string, EnvironmentContextRecord>;
+  workflowRuns: Map<string, WorkflowRunContextRecord>;
 }
 
 function createRetainedContextPayloads(): RetainedContextPayloads {
@@ -43,6 +45,7 @@ function createRetainedContextPayloads(): RetainedContextPayloads {
     reviewComments: new Map(),
     threads: new Map(),
     environments: new Map(),
+    workflowRuns: new Map(),
     files: new Map(),
     previewAnnotations: new Map(),
     restoredQueuedImageIds: new Set(),

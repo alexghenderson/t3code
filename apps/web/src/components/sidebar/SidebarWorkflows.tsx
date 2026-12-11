@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { workflowRunState, type WorkflowRunTone } from "@t3tools/client-runtime/workflows";
 import type { WorkflowRunsSnapshot } from "@t3tools/contracts";
+import { workflowRunContextRecord } from "@t3tools/shared/composerContextReferences";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -15,6 +16,10 @@ import { cn } from "../../lib/utils";
 import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
+import {
+  COMPOSER_WORKFLOW_RUN_DRAG_TYPE,
+  encodeWorkflowRunDragPayload,
+} from "../chat/composerMentionDrag";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -272,6 +277,15 @@ const SidebarWorkflowRunRow = memo(function SidebarWorkflowRunRow(props: {
       type="button"
       aria-current={props.isOpen ? "page" : undefined}
       onClick={() => props.onOpen(props.entry)}
+      // Dropped on a composer, the run becomes a context chip.
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "copyMove";
+        event.dataTransfer.setData(
+          COMPOSER_WORKFLOW_RUN_DRAG_TYPE,
+          encodeWorkflowRunDragPayload(workflowRunContextRecord(props.entry.environmentId, run)),
+        );
+      }}
       className={cn(
         "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-(--sidebar-row-content-inset) text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         props.isOpen

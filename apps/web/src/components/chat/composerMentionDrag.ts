@@ -1,4 +1,4 @@
-import { PullRequestContextMetadata } from "@t3tools/contracts";
+import { PullRequestContextMetadata, WorkflowRunContextRecord } from "@t3tools/contracts";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import { Option, Schema } from "effect";
 
@@ -11,6 +11,13 @@ const decodePullRequestPayload = Schema.decodeUnknownOption(PullRequestDragPaylo
 
 export const encodePullRequestDragPayload = Schema.encodeSync(PullRequestDragPayload);
 
+export const COMPOSER_WORKFLOW_RUN_DRAG_TYPE = "application/x-t3code-workflow-run";
+
+const WorkflowRunDragPayload = Schema.fromJsonString(WorkflowRunContextRecord);
+const decodeWorkflowRunPayload = Schema.decodeUnknownOption(WorkflowRunDragPayload);
+
+export const encodeWorkflowRunDragPayload = Schema.encodeSync(WorkflowRunDragPayload);
+
 export function composerMentionFromTreePath(treePath: string): string | null {
   const relativePath = treePath.replace(/\/+$/, "");
   if (relativePath.length === 0) {
@@ -21,7 +28,9 @@ export function composerMentionFromTreePath(treePath: string): string | null {
 
 export function dataTransferHasComposerMention(types: ReadonlyArray<string>): boolean {
   return (
-    types.includes(COMPOSER_MENTION_DRAG_TYPE) || types.includes(COMPOSER_PULL_REQUEST_DRAG_TYPE)
+    types.includes(COMPOSER_MENTION_DRAG_TYPE) ||
+    types.includes(COMPOSER_PULL_REQUEST_DRAG_TYPE) ||
+    types.includes(COMPOSER_WORKFLOW_RUN_DRAG_TYPE)
   );
 }
 
@@ -42,6 +51,8 @@ interface ComposerMentionDragEvent {
 export interface ComposerMentionDropHost {
   insertMentionAtEnd(text: string): boolean;
   insertPullRequestAtEnd(pullRequest: PullRequestContextMetadata): boolean;
+  /** Reports its own refusals, so a refused run is not a failed insert. */
+  attachWorkflowRun(record: WorkflowRunContextRecord): void;
   setDragActive(active: boolean): void;
   onInsertRejected(): void;
 }
@@ -84,6 +95,13 @@ export function makeComposerMentionDragHandlers(
         return;
       }
       host.setDragActive(false);
+      if (event.dataTransfer.types.includes(COMPOSER_WORKFLOW_RUN_DRAG_TYPE)) {
+        const record = decodeWorkflowRunPayload(
+          event.dataTransfer.getData(COMPOSER_WORKFLOW_RUN_DRAG_TYPE),
+        );
+        if (Option.isSome(record)) host.attachWorkflowRun(record.value);
+        return;
+      }
       if (event.dataTransfer.types.includes(COMPOSER_PULL_REQUEST_DRAG_TYPE)) {
         const pullRequest = decodePullRequestPayload(
           event.dataTransfer.getData(COMPOSER_PULL_REQUEST_DRAG_TYPE),

@@ -306,6 +306,9 @@ export async function rewindToMessage(input: {
     store.addEnvironmentContexts(draftTarget, mentions.environmentContexts, {
       appendReference: false,
     });
+    store.addWorkflowRunContexts(draftTarget, mentions.workflowRunContexts, {
+      appendReference: false,
+    });
     store.addImages(draftTarget, images, { allowDuplicates: true });
     store.addFiles(draftTarget, restoredFiles, { allowDuplicates: true });
     return { error: null, prompt: nextPrompt };
@@ -365,6 +368,14 @@ export function restoreComposerDraft(
     withRestored(
       current?.environmentContexts,
       snapshot.environmentContexts,
+      (record) => record.contextId,
+    ),
+  );
+  store.setWorkflowRunContexts(
+    draftTarget,
+    withRestored(
+      current?.workflowRunContexts,
+      snapshot.workflowRunContexts,
       (record) => record.contextId,
     ),
   );

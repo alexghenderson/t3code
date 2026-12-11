@@ -23092,5 +23092,12 @@
   "cae9a2562d292fb2": "Removido quando você sai do T3 Connect ou troca de conta.",
   "d26940b4c84bc412": "Não foi possível parear diretamente",
   "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
-  "7fb949a3145125c8": "Pareando…"
+  "7fb949a3145125c8": "Pareando…",
+  "eac5012f57df15d5": ["Execução de workflow, ", ["title"]],
+  "5a198294e83dfa3f": "Esta execução está em outra máquina, então o agente desta thread não pode lê-la.",
+  "0917dd48a555f095": ["Workflow ", ["workflow"], ", versão ", ["version"]],
+  "024c9d1be7e86505": "A execução do workflow está em outra máquina",
+  "bb57412f56a83330": "Solte-a em uma thread na máquina que a executou.",
+  "f00311b4a9de9529": "Execuções de workflow não podem ir em uma resposta",
+  "539225bd885c1386": "Execuções de workflow guardadas não podem ir em uma resposta"
 }

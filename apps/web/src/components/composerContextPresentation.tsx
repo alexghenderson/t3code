@@ -10,6 +10,7 @@ import type {
   EnvironmentId,
   PreviewAnnotationPayload,
   ThreadContextRecord,
+  WorkflowRunContextRecord,
 } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -49,6 +50,7 @@ import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./chat/queuedMessageEdit";
 import { ComposerPendingTerminalContextChip } from "./chat/ComposerPendingTerminalContexts";
 import { EnvironmentContextChip } from "./EnvironmentContextChip";
+import { WorkflowRunContextChip } from "./WorkflowRunContextChip";
 import { ThreadContextChip } from "./ThreadContextChip";
 import { useLinkedEnvironments } from "~/state/peerLinks";
 import {
@@ -93,7 +95,8 @@ export type ComposerDraftContextRecord =
       contextId?: ComposerContextId | undefined;
     }
   | { kind: "thread"; record: ThreadContextRecord }
-  | { kind: "environment"; record: EnvironmentContextRecord };
+  | { kind: "environment"; record: EnvironmentContextRecord }
+  | { kind: "workflow-run"; record: WorkflowRunContextRecord };
 
 export {
   ComposerContextActionsContext,
@@ -119,6 +122,7 @@ export function composerContextRecordsFromDraft(input: {
   previewAnnotations?: ReadonlyArray<PreviewAnnotationPayload>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
+  workflowRunContexts?: ReadonlyArray<WorkflowRunContextRecord>;
   images?: ReadonlyArray<ComposerImageAttachment>;
   files?: ReadonlyArray<ComposerFileAttachment>;
   existingAttachments?:
@@ -192,6 +196,9 @@ export function composerContextRecordsFromDraft(input: {
   }
   for (const record of input.environmentContexts ?? []) {
     records.set(record.contextId, { kind: "environment", record });
+  }
+  for (const record of input.workflowRunContexts ?? []) {
+    records.set(record.contextId, { kind: "workflow-run", record });
   }
   return records;
 }
@@ -534,6 +541,17 @@ function ComposerThreadContextChip(props: { record: ThreadContextRecord }) {
   );
 }
 
+/** The agent reads runs only on its own machine, so a run from another reads as invalid. */
+function ComposerWorkflowRunContextChip(props: { record: WorkflowRunContextRecord }) {
+  const { environmentId } = use(ComposerContextActionsContext);
+  return (
+    <WorkflowRunContextChip
+      record={props.record}
+      unreadable={environmentId !== null && props.record.environmentId !== environmentId}
+    />
+  );
+}
+
 function UnresolvedContextChip(props: { label: string }) {
   const gt = useGT();
   return (
@@ -561,6 +579,7 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
     "preview-annotation",
     "thread",
     "environment",
+    "workflow-run",
   ],
   handlers: [
     {
@@ -653,6 +672,16 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
       render: (entry, context) =>
         entry.kind === "environment" ? (
           <EnvironmentContextChip record={entry.record} />
+        ) : (
+          <UnresolvedContextChip label={context.label} />
+        ),
+    },
+    {
+      kind: "workflow-run",
+      canRender: (entry) => entry.kind === "workflow-run",
+      render: (entry, context) =>
+        entry.kind === "workflow-run" ? (
+          <ComposerWorkflowRunContextChip record={entry.record} />
         ) : (
           <UnresolvedContextChip label={context.label} />
         ),

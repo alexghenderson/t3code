@@ -23076,5 +23076,12 @@
   "cae9a2562d292fb2": "Se elimina cuando cierras sesión en T3 Connect o cambias de cuenta.",
   "d26940b4c84bc412": "No se pudo emparejar directamente",
   "cf60d69dc03bf548": "Esta ruta se modificó o se eliminó durante el emparejamiento.",
-  "7fb949a3145125c8": "Emparejando…"
+  "7fb949a3145125c8": "Emparejando…",
+  "eac5012f57df15d5": ["Ejecución del flujo de trabajo, ", ["title"]],
+  "5a198294e83dfa3f": "Esta ejecución está en otra máquina, así que el agente de este hilo no puede leerla.",
+  "0917dd48a555f095": ["Flujo de trabajo ", ["workflow"], ", versión ", ["version"]],
+  "024c9d1be7e86505": "La ejecución del flujo de trabajo está en otra máquina",
+  "bb57412f56a83330": "Suéltala en un hilo de la máquina que la ejecutó.",
+  "f00311b4a9de9529": "Las ejecuciones de flujos de trabajo no pueden ir en una respuesta",
+  "539225bd885c1386": "Las ejecuciones de flujos de trabajo del stash no pueden ir en una respuesta"
 }
