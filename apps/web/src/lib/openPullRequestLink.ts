@@ -4,7 +4,7 @@ import { parsePullRequestAnchor } from "@t3tools/shared/pullRequestAnchor";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { type MouseEvent } from "react";
+import { use, type MouseEvent } from "react";
 import { msg } from "gt-react";
 
 import {
@@ -15,6 +15,7 @@ import {
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
 import { canOpenLinksInApp } from "../browser/browserLinkTarget";
+import { OffscreenThreadPanelContext } from "../components/chat/backgroundThread";
 import { useOpenLink } from "../browser/useOpenLink";
 import { useClientSettings } from "../hooks/useSettings";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
@@ -99,6 +100,7 @@ export function useOpenChangeRequestLink(
     refresh: true,
   });
   const openLink = useOpenLink(threadRef);
+  const offscreenPanel = use(OffscreenThreadPanelContext);
   return (event, targetUrl, targetThreadRef, targetEnvironmentId, onCommitUnavailable) => {
     if (!openInApp || shouldOpenPullRequestExternally(event)) return false;
     const clickedThreadRef = targetThreadRef ?? threadRef;
@@ -138,6 +140,9 @@ export function useOpenChangeRequestLink(
           ...(revealUrl === undefined ? {} : { revealUrl }),
           number,
         });
+        // Where the thread's panel is out of sight, as beside a workflow run, show its page.
+        if (offscreenPanel !== null && resolvedThreadRef && resolvedPanelRef === resolvedThreadRef)
+          offscreenPanel.showThreadPage(resolvedThreadRef);
         // The pull request list keeps its selection in the URL; the Issues page's panel does not.
         if (resolvedPanelRef === PULL_REQUESTS_PANEL_REF) {
           void navigate({
