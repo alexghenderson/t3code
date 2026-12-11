@@ -22925,5 +22925,12 @@
   "cae9a2562d292fb2": "Tas bort när du loggar ut från T3 Connect eller byter konto.",
   "d26940b4c84bc412": "Det gick inte att parkoppla direkt",
   "cf60d69dc03bf548": "Den här rutten ändrades eller togs bort under parkopplingen.",
-  "7fb949a3145125c8": "Parkopplar…"
+  "7fb949a3145125c8": "Parkopplar…",
+  "eac5012f57df15d5": ["Arbetsflödeskörning, ", ["title"]],
+  "5a198294e83dfa3f": "Den här körningen finns på en annan dator, så trådens agent kan inte läsa den.",
+  "0917dd48a555f095": ["Arbetsflöde ", ["workflow"], ", version ", ["version"]],
+  "024c9d1be7e86505": "Arbetsflödeskörningen finns på en annan dator",
+  "bb57412f56a83330": "Släpp den i en tråd på datorn som körde den.",
+  "f00311b4a9de9529": "Arbetsflödeskörningar kan inte ingå i ett svar",
+  "539225bd885c1386": "Undanlagda arbetsflödeskörningar kan inte ingå i ett svar"
 }

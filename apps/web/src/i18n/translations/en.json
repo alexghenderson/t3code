@@ -22790,5 +22790,12 @@
   "cae9a2562d292fb2": "Removed when you sign out of T3 Connect or switch accounts.",
   "d26940b4c84bc412": "Could not pair directly",
   "cf60d69dc03bf548": "This route changed or was removed while pairing.",
-  "7fb949a3145125c8": "Pairing…"
+  "7fb949a3145125c8": "Pairing…",
+  "eac5012f57df15d5": ["Workflow run, ", ["title"]],
+  "5a198294e83dfa3f": "This run is on another machine, so this thread's agent can't read it.",
+  "0917dd48a555f095": ["Workflow ", ["workflow"], ", version ", ["version"]],
+  "024c9d1be7e86505": "Workflow run is on another machine",
+  "bb57412f56a83330": "Drop it into a thread on the machine that ran it.",
+  "f00311b4a9de9529": "Workflow runs can't go in an answer",
+  "539225bd885c1386": "Stashed workflow runs can't go in an answer"
 }

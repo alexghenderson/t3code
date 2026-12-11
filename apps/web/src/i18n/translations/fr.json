@@ -23187,5 +23187,12 @@
   "cae9a2562d292fb2": "Supprimé lorsque vous vous déconnectez de T3 Connect ou changez de compte.",
   "d26940b4c84bc412": "Impossible d’associer directement",
   "cf60d69dc03bf548": "Cette route a été modifiée ou supprimée pendant l’association.",
-  "7fb949a3145125c8": "Association…"
+  "7fb949a3145125c8": "Association…",
+  "eac5012f57df15d5": ["Exécution de workflow, ", ["title"]],
+  "5a198294e83dfa3f": "Cette exécution se trouve sur une autre machine, donc l’agent de ce fil ne peut pas la lire.",
+  "0917dd48a555f095": ["Workflow ", ["workflow"], ", version ", ["version"]],
+  "024c9d1be7e86505": "L’exécution du workflow se trouve sur une autre machine",
+  "bb57412f56a83330": "Déposez-la dans un fil sur la machine qui l’a exécutée.",
+  "f00311b4a9de9529": "Les exécutions de workflow ne peuvent pas aller dans une réponse",
+  "539225bd885c1386": "Les exécutions de workflow mises de côté ne peuvent pas aller dans une réponse"
 }

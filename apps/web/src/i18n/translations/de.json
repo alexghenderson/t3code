@@ -23151,5 +23151,12 @@
   "cae9a2562d292fb2": "Wird entfernt, wenn du dich von T3 Connect abmeldest oder das Konto wechselst.",
   "d26940b4c84bc412": "Direkte Kopplung fehlgeschlagen",
   "cf60d69dc03bf548": "Diese Route wurde während der Kopplung geändert oder entfernt.",
-  "7fb949a3145125c8": "Wird gekoppelt…"
+  "7fb949a3145125c8": "Wird gekoppelt…",
+  "eac5012f57df15d5": ["Workflow-Ausführung, ", ["title"]],
+  "5a198294e83dfa3f": "Diese Ausführung liegt auf einem anderen Rechner, daher kann der Agent dieses Threads sie nicht lesen.",
+  "0917dd48a555f095": ["Workflow ", ["workflow"], ", Version ", ["version"]],
+  "024c9d1be7e86505": "Workflow-Ausführung liegt auf einem anderen Rechner",
+  "bb57412f56a83330": "Lege sie in einem Thread auf dem Rechner ab, der sie ausgeführt hat.",
+  "f00311b4a9de9529": "Workflow-Ausführungen können nicht in eine Antwort aufgenommen werden",
+  "539225bd885c1386": "Abgelegte Workflow-Ausführungen können nicht in eine Antwort aufgenommen werden"
 }

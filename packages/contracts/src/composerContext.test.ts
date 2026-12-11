@@ -139,6 +139,16 @@ const knownRecords: Record<(typeof COMPOSER_CONTEXT_KINDS)[number], Record<strin
       { threadId: "thread-3", title: "review pr 413", environmentId: "environment-2" },
     ],
   },
+  "workflow-run": {
+    ...base,
+    kind: "workflow-run",
+    label: "Nightly triage",
+    environmentId: "environment-1",
+    runId: "run-1",
+    workflow: "triage",
+    workflowVersion: 2,
+    title: "Nightly triage",
+  },
 };
 
 describe("ComposerContextRecord", () => {

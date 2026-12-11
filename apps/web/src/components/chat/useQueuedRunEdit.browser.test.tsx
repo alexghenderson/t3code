@@ -254,6 +254,7 @@ const savedContent = (prompt: string) => ({
   previewAnnotations: [],
   threadContexts: [],
   environmentContexts: [],
+  workflowRunContexts: [],
 });
 
 const promptOf = (ref: ScopedThreadRef) =>

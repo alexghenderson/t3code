@@ -30,6 +30,7 @@ export const COMPOSER_CONTEXT_KINDS = [
   "thread",
   "environment",
   "response",
+  "workflow-run",
 ] as const;
 export type KnownComposerContextKind = (typeof COMPOSER_CONTEXT_KINDS)[number];
 
@@ -247,6 +248,22 @@ export const EnvironmentContextRecord = Schema.Struct({
 export type EnvironmentContextRecord = typeof EnvironmentContextRecord.Type;
 
 /**
+ * A workflow run on the machine that ran it. Only its identity travels, never its status,
+ * which would go stale: the agent reads the run itself.
+ */
+export const WorkflowRunContextRecord = Schema.Struct({
+  ...recordBase,
+  kind: Schema.Literal("workflow-run"),
+  environmentId: EnvironmentId,
+  runId: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  workflow: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  /** `version` is the record's own schema version, so the workflow's goes here. */
+  workflowVersion: Schema.Number,
+  title: ContextLabel,
+});
+export type WorkflowRunContextRecord = typeof WorkflowRunContextRecord.Type;
+
+/**
  * An earlier assistant response the user is replying to. Only its identity and opening travel:
  * the agent rereads the rest by item id, so a reply costs the same however long the response is.
  */
@@ -302,6 +319,7 @@ export const KnownComposerContextRecord = Schema.Union([
   ThreadContextRecord,
   EnvironmentContextRecord,
   ResponseContextRecord,
+  WorkflowRunContextRecord,
 ]);
 export type KnownComposerContextRecord = typeof KnownComposerContextRecord.Type;
 

@@ -31,6 +31,7 @@ import type {
   TerminalContextRecord,
   ThreadContextRecord,
   ThreadId,
+  WorkflowRunContextRecord,
 } from "@t3tools/contracts";
 import { mFallback, msg, plural as gtPlural, part, select } from "gt-react";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
@@ -420,6 +421,12 @@ export function environmentContextReference(
   return { kind: "environment", contextId: record.contextId, label: record.label };
 }
 
+export function workflowRunContextReference(
+  record: WorkflowRunContextRecord,
+): ComposerContextReference {
+  return { kind: "workflow-run", contextId: record.contextId, label: record.label };
+}
+
 export function environmentContextRecord(
   environmentId: EnvironmentId,
   label: string,
@@ -627,6 +634,7 @@ export function buildMessageContext(input: {
   previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
+  workflowRunContexts?: ReadonlyArray<WorkflowRunContextRecord>;
   replyTo?: ResponseContextRecord | null;
   attachments?: ReadonlyArray<BoundComposerAttachment>;
 }): OrchestrationMessageContext | undefined {
@@ -640,6 +648,7 @@ export function buildMessageContext(input: {
     ...input.reviewComments.map(reviewCommentContextRecord),
     ...(input.threadContexts ?? []),
     ...(input.environmentContexts ?? []),
+    ...(input.workflowRunContexts ?? []),
     ...(input.replyTo ? [input.replyTo] : []),
     ...input.previewAnnotations.map((annotation) =>
       previewAnnotationContextRecord(annotation, {
