@@ -82,6 +82,7 @@ import {
 } from "@t3tools/client-runtime/workflows";
 import type { WorkflowPaneTab } from "./workflowPane.logic";
 import { WorkflowReferenceChip } from "./WorkflowReferences";
+import { useWorkflowLinks } from "./useWorkflowLinks";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
 
 /** An agent's thread, as a step names it: the linked environment it is in, or null for this one. */
@@ -1761,6 +1762,7 @@ function WorkflowAgentCard({
   const under = beat.status === "running";
   const length = formatDuration(elapsedOf(beat), m);
   const summary = workflowAgentSummary(beat);
+  const links = useWorkflowLinks(environmentId, beat.thread);
   const start = summary.said === null ? null : workflowSaidStart(summary.said, SAID_SHOWN);
   const liveWord = !under
     ? null
@@ -1834,6 +1836,8 @@ function WorkflowAgentCard({
           <ChatMarkdown
             text={start !== null && !all ? start : summary.said}
             cwd={undefined}
+            environmentId={environmentId}
+            linkHost={links.markdown}
             className="text-sm"
           />
           {start !== null ? (
@@ -1970,6 +1974,7 @@ function WorkflowQuestionCard({
       : EnvironmentId.make(question.thread.environmentId);
   const reachable =
     useWorkflowThreadOpen(environmentId, threadEnvironmentId).open !== "unavailable";
+  const links = useWorkflowLinks(environmentId, question.thread);
   const [reasonFor, setReasonFor] = useState<string | null>(null);
   const choose = async (choice: WorkflowQuestionChoice) => {
     if (busy) return;
@@ -2011,7 +2016,13 @@ function WorkflowQuestionCard({
       </p>
       <h3 className="mt-1 text-sm font-semibold break-words">{view.title}</h3>
       {view.body ? (
-        <ChatMarkdown text={view.body} cwd={undefined} className="mt-1 text-sm" />
+        <ChatMarkdown
+          text={view.body}
+          cwd={undefined}
+          environmentId={environmentId}
+          linkHost={links.markdown}
+          className="mt-1 text-sm"
+        />
       ) : null}
       {view.links.length === 0 ? null : (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -2020,7 +2031,9 @@ function WorkflowQuestionCard({
               key={`${link.label}:${link.url}`}
               size="sm"
               variant="outline"
-              render={<a href={link.url} target="_blank" rel="noreferrer" />}
+              render={
+                <a href={link.url} target="_blank" rel="noreferrer" {...links.anchor(link.url)} />
+              }
             >
               {link.label}
               <ExternalLinkIcon aria-hidden />
