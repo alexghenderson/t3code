@@ -85,6 +85,7 @@ import { useWorkflowRunPhase, WORKFLOW_TONE_TEXT, WorkflowRunTrack } from "./Wor
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
 import {
   showsReference,
+  workflowInAppReference,
   workflowInboxLinks,
   workflowInboxNext,
   workflowInboxPrimaryLink,
@@ -697,7 +698,7 @@ export function WorkflowInbox({
   // While a linked item is open, moving on shows the next row's own.
   const follow = (row: WorkflowInboxRow | null) => {
     if (shownTab === null || row === null || row.key === current?.key) return;
-    const primary = workflowInboxPrimaryLink(row);
+    const primary = workflowInboxPrimaryLink(row, pullRequestAt);
     if (primary === null) return closeLinked();
     // The opener belonged to the row being left.
     openedFrom.current = null;
@@ -713,7 +714,7 @@ export function WorkflowInbox({
     if (
       viewerBox.current?.contains(active) &&
       next !== null &&
-      workflowInboxPrimaryLink(next) !== null
+      workflowInboxPrimaryLink(next, pullRequestAt) !== null
     ) {
       viewerFocusPending.current = true;
     } else if (
@@ -767,8 +768,11 @@ export function WorkflowInbox({
     onOpenReference(selected.runId, target, null);
     focusViewer();
   };
-  const openLink = (reference: WorkflowRunSubject, opener: HTMLElement) => {
+  const openLink = (linked: WorkflowRunSubject, opener: HTMLElement) => {
     if (selected === null) return;
+    // A web address that names an item the pane shows, such as a pull request run's subject,
+    // opens that item.
+    const reference = workflowInAppReference(runReferences, linked, pullRequestAt);
     if (showsReference(shownTab, reference)) return closeLinked();
     if (shownTab === null) openedFrom.current = opener;
     onOpenReference(selected.runId, reference, opener);

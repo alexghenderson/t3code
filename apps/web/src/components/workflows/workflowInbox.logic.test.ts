@@ -3,7 +3,10 @@ import { ProjectId, type WorkflowRunSubject, type WorkflowRunsSnapshot } from "@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  workflowDistinctReferences,
+  workflowInAppReference,
   workflowInboxNext,
+  workflowInboxPrimaryLink,
   workflowInboxRows,
   workflowLinkReference,
   workflowPaneReference,
@@ -149,5 +152,63 @@ describe("workflow links", () => {
     expect(
       workflowPaneReference([], { kind: pullRequest.kind, key: pullRequest.key }, elsewhere),
     ).toBeNull();
+  });
+});
+
+describe("a pull request run's web address subject", () => {
+  const url = "https://github.com/acme/repo/pull/3711";
+  const subject: WorkflowRunSubject = { kind: "url", key: url, address: { url }, title: "", url };
+  const pullRequest: WorkflowRunSubject = {
+    kind: "pullRequest",
+    key: JSON.stringify(["github.com", "acme/repo", 3711]),
+    address: { projectId: "project-1", host: "github.com", repository: "acme/repo", number: 3711 },
+    title: "Fix crash",
+    url,
+  };
+  const page: WorkflowRunSubject = {
+    kind: "url",
+    key: "https://example.com/report",
+    address: { url: "https://example.com/report" },
+    title: "Report",
+    url: "https://example.com/report",
+  };
+  const nowhere = () => null;
+  const placed = (link: string) =>
+    link.includes("/pull/3711")
+      ? { projectId: ProjectId.make("project-1"), repository: "acme/repo", number: 3711 }
+      : null;
+
+  it("opens the run's pull request at that address", () => {
+    expect(workflowInAppReference([subject, pullRequest], subject, nowhere)).toBe(pullRequest);
+  });
+
+  it("opens a pull request the app places when the run lists none", () => {
+    const opened = workflowInAppReference([subject], subject, placed);
+    expect(opened).toMatchObject({ kind: "pullRequest", key: url, url });
+    expect(workflowReferencePullRequest(opened)).toEqual({
+      projectId: "project-1",
+      repository: "acme/repo",
+      number: 3711,
+    });
+  });
+
+  it("leaves an address the app has no view of as it is", () => {
+    expect(workflowInAppReference([page, pullRequest], page, placed)).toBe(page);
+    expect(workflowInAppReference([subject], subject, nowhere)).toBe(subject);
+  });
+
+  it("is what a moved selection follows", () => {
+    const [row] = workflowInboxRows({
+      workflows: [],
+      runs: [{ ...run("a", "PR", url), subject }],
+      questions: [question("a", "2026-12-01T10:00:00.000Z", "merge")],
+    });
+    expect(workflowInboxPrimaryLink(row!, placed)).toMatchObject({ kind: "pullRequest", key: url });
+    expect(workflowInboxPrimaryLink(row!, nowhere)).toBeNull();
+  });
+
+  it("gets no chip beside the pull request it names", () => {
+    expect(workflowDistinctReferences([subject, pullRequest, page])).toEqual([pullRequest, page]);
+    expect(workflowDistinctReferences([subject, page])).toEqual([subject, page]);
   });
 });

@@ -188,10 +188,40 @@ const opensInApp = (reference: WorkflowRunSubject) =>
   workflowReferencePullRequest(reference) !== null ||
   workflowReferenceThreadId(reference) !== null;
 
-/** The subject, when the app can open it beside the queue: what a moved selection follows. */
-export function workflowInboxPrimaryLink(row: WorkflowInboxRow): WorkflowRunSubject | null {
+/**
+ * The subject, or the item its address names, such as the pull request a web address subject
+ * points at, when the app can open it beside the queue: what a moved selection follows.
+ */
+export function workflowInboxPrimaryLink(
+  row: WorkflowInboxRow,
+  pullRequestAt: (url: string) => WorkflowLinkedPullRequest | null,
+): WorkflowRunSubject | null {
   const subject = row.run?.subject;
-  return subject !== undefined && opensInApp(subject) ? subject : null;
+  if (subject === undefined) return null;
+  const target = workflowInAppReference([], subject, pullRequestAt);
+  return opensInApp(target) ? target : null;
+}
+
+/** The addresses of the items the app opens itself, which a bare link to the same place repeats. */
+const inAppAddresses = (references: ReadonlyArray<WorkflowRunSubject>) =>
+  new Set(
+    references.flatMap((reference) =>
+      opensInApp(reference) && reference.url !== null ? [linkAddress(reference.url)] : [],
+    ),
+  );
+
+/**
+ * The run's references as chips show them: a web address another of its items already stands
+ * for, such as a pull request run's own address beside that pull request, is left out.
+ */
+export function workflowDistinctReferences<Reference extends WorkflowRunSubject>(
+  references: ReadonlyArray<Reference>,
+): ReadonlyArray<Reference> {
+  const covered = inAppAddresses(references);
+  return references.filter(
+    (reference) =>
+      opensInApp(reference) || reference.url === null || !covered.has(linkAddress(reference.url)),
+  );
 }
 
 export function workflowInboxLinks(
@@ -208,13 +238,11 @@ export function workflowInboxLinks(
     },
   );
   const inApp = all.filter(opensInApp);
-  const covered = new Set(
-    inApp.flatMap((reference) => (reference.url === null ? [] : [reference.url])),
-  );
+  const covered = inAppAddresses(inApp);
   const external: Array<{ readonly label: string; readonly url: string }> = [];
   const addExternal = (label: string, url: string) => {
-    if (covered.has(url)) return;
-    covered.add(url);
+    if (covered.has(linkAddress(url))) return;
+    covered.add(linkAddress(url));
     external.push({ label, url });
   };
   for (const reference of all) {
@@ -302,6 +330,20 @@ export function workflowLinkReference(
 }
 
 /**
+ * What opening `reference` beside the run shows: itself when the app has a view of it or it has no
+ * address; else the item at its address, such as the pull request a web address subject names,
+ * from the run's own or placed by `pullRequestAt`; else itself.
+ */
+export function workflowInAppReference(
+  references: ReadonlyArray<WorkflowRunSubject>,
+  reference: WorkflowRunSubject,
+  pullRequestAt: (url: string) => WorkflowLinkedPullRequest | null,
+): WorkflowRunSubject {
+  if (opensInApp(reference) || reference.url === null) return reference;
+  return workflowLinkReference(references, reference.url, pullRequestAt) ?? reference;
+}
+
+/**
  * What `tab` shows: one of the run's items, or a pull request a link opened, which the tab names
  * by its address. Null while it is neither.
  */
@@ -312,7 +354,8 @@ export function workflowPaneReference(
 ): WorkflowRunSubject | null {
   if (tab === null) return null;
   const own = references.find((reference) => showsReference(tab, reference));
-  if (own !== undefined) return own;
+  // A tab an older address keeps for a web address shows the item there, as a click now opens.
+  if (own !== undefined) return workflowInAppReference(references, own, pullRequestAt);
   if (!("kind" in tab) || tab.kind !== WorkflowReferenceKind.pullRequest) return null;
   const linked = workflowLinkReference([], tab.key, pullRequestAt);
   return linked !== null && showsReference(tab, linked) ? linked : null;
