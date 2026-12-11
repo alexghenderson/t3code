@@ -57,6 +57,11 @@ const PRESENTATIONS = {
   skill: { accent: "#b261be", symbol: "cube", icon: "skill" },
   thread: { accent: "#009c96", symbol: "bubble.left.and.bubble.right", icon: "messages-square" },
   environment: { accent: "#3f9a4f", symbol: "server.rack", icon: "server" },
+  "workflow-run": {
+    accent: "#749331",
+    symbol: "point.3.connected.trianglepath.dotted",
+    icon: "workflow",
+  },
   response: { accent: "#7f8793", symbol: "", icon: null },
 } as const satisfies Record<string, Look>;
 
