@@ -26,6 +26,7 @@ import {
   ThreadId,
   type WorkflowRunReference,
   type WorkflowRunSubject,
+  WorkflowReferenceKind,
   WorkflowRequestError,
   type WorkflowStep,
 } from "@t3tools/contracts";
@@ -48,7 +49,10 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn, isMacPlatform } from "../../lib/utils";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
-import { useProjects } from "../../state/entities";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { readProjects } from "../../state/entities";
+import { environmentProjects } from "../../state/projects";
+import { environmentShell } from "../../state/shell";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -93,6 +97,7 @@ import {
   type WorkflowInboxFilter,
   type WorkflowInboxLinks,
   type WorkflowInboxRow,
+  type WorkflowLinkedPullRequest,
   workflowLinkReference,
   workflowPaneReference,
   workflowRunLatestThread,
@@ -104,6 +109,74 @@ const isWorkflowRequestError = Schema.is(WorkflowRequestError);
 const workflowReasonsAtom = Atom.family((_environmentId: EnvironmentId) =>
   Atom.make<ReadonlyMap<string, string>>(new Map()).pipe(Atom.keepAlive),
 );
+
+/** A pull request a link names, placed in the run's environment; null when it places none there. */
+function linkedPullRequestAt(
+  environmentId: EnvironmentId,
+  url: string,
+  projects: ReturnType<typeof readProjects>,
+  configLoaded: boolean,
+): WorkflowLinkedPullRequest | null {
+  const target = resolveChangeRequestLinkTarget({
+    url,
+    projects,
+    configLoaded: (candidate) => candidate === environmentId && configLoaded,
+    environmentId,
+    lendHostProject: true,
+  });
+  return target === null
+    ? null
+    : {
+        projectId: target.project.id,
+        repository: target.repository,
+        number: target.number,
+        host: target.host,
+      };
+}
+
+type LinkedPullRequestTab = WorkflowLinkedPullRequest | "loading" | null;
+
+const NO_LINKED_PULL_REQUEST_TAB = Atom.make<LinkedPullRequestTab>(null).pipe(
+  Atom.withLabel("workflow-linked-pull-request:none"),
+);
+
+/**
+ * A pull request tab a link opened, read back from its address, keyed by environment and address.
+ * It waits for the environment's projects and config, which a reload has not loaded yet, and only a
+ * change in what it resolves to reaches the inbox, not every project or config push.
+ */
+const linkedPullRequestTabAtom = Atom.family((key: string) => {
+  const split = key.indexOf("\u0000");
+  const environmentId = EnvironmentId.make(key.slice(0, split));
+  const url = key.slice(split + 1);
+  let previous: LinkedPullRequestTab = "loading";
+  return Atom.make((get): LinkedPullRequestTab => {
+    if (
+      get(serverEnvironment.configValueAtom(environmentId)) === null ||
+      !get(environmentShell.hasSnapshotAtom(environmentId))
+    )
+      return (previous = "loading");
+    const next = linkedPullRequestAt(
+      environmentId,
+      url,
+      get(environmentProjects.projectsAtom),
+      true,
+    );
+    if (
+      next === previous ||
+      (next !== null &&
+        previous !== null &&
+        previous !== "loading" &&
+        next.projectId === previous.projectId &&
+        next.repository === previous.repository &&
+        next.number === previous.number &&
+        next.host === previous.host)
+    )
+      return previous;
+    previous = next;
+    return next;
+  }).pipe(Atom.withLabel(`workflow-linked-pull-request:${key}`));
+});
 
 const EVERY_KIND = "*";
 const EVERY_WORKFLOW = "";
@@ -451,30 +524,35 @@ export function WorkflowInbox({
     ...(rowDetail.data?.references ?? []),
   ];
   // A pull request any link names opens beside the run, as in a thread, in the run's environment.
-  const projects = useProjects();
-  const pullRequestsReadable =
-    useAtomValue(serverEnvironment.configValueAtom(environmentId)) !== null;
   const pullRequestsInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
-  const pullRequestAt = (url: string) => {
-    const target = resolveChangeRequestLinkTarget({
-      url,
-      projects,
-      configLoaded: (candidate) => candidate === environmentId && pullRequestsReadable,
+  // Read at click time: projects and config are pushed often, and each would render the inbox.
+  const pullRequestAt = (url: string) =>
+    linkedPullRequestAt(
       environmentId,
-      lendHostProject: true,
-    });
-    return target === null
-      ? null
-      : {
-          projectId: target.project.id,
-          repository: target.repository,
-          number: target.number,
-          host: target.host,
-        };
-  };
+      url,
+      readProjects(),
+      appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId)) !== null,
+    );
+  // A pull request tab a link opened names it by its address; the run's own items need no lookup.
+  const linkedTabUrl =
+    shownTab !== null &&
+    "kind" in shownTab &&
+    shownTab.kind === WorkflowReferenceKind.pullRequest &&
+    !runReferences.some((reference) => showsReference(shownTab, reference))
+      ? shownTab.key
+      : null;
+  const linkedTab = useAtomValue(
+    linkedTabUrl === null
+      ? NO_LINKED_PULL_REQUEST_TAB
+      : linkedPullRequestTabAtom(`${environmentId}\u0000${linkedTabUrl}`),
+  );
   // An item belongs to the run the link names; a link that names none shows no other run's.
   const shownReference =
-    selectedRunId === null ? null : workflowPaneReference(runReferences, shownTab, pullRequestAt);
+    selectedRunId === null
+      ? null
+      : workflowPaneReference(runReferences, shownTab, (url) =>
+          url === linkedTabUrl && linkedTab !== "loading" ? linkedTab : null,
+        );
   const referencesError = detail.error ?? rowDetail.error ?? null;
   const referencesLoaded =
     detail.data != null && (selected?.runId === detailRunId || rowDetail.data != null);
@@ -1049,7 +1127,8 @@ export function WorkflowInbox({
         ? runProblem
         : referencesError !== null
           ? String(referencesError)
-          : referencesLoaded
+          : // A pull request tab read back from the address waits for its environment to load.
+            referencesLoaded && linkedTab !== "loading"
             ? gt`This run no longer lists it.`
             : null;
   const viewer =
