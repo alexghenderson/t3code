@@ -46,6 +46,7 @@ const lucideIcons = [
   "mouse-pointer-click",
   "server",
   "terminal",
+  "workflow",
 ];
 
 async function lucideSvg(name) {

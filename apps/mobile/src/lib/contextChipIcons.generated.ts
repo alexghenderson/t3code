@@ -15,6 +15,7 @@ export const CONTEXT_CHIP_ICON_SOURCES = {
   server: require("../../assets/context-chip-icons/server.png"),
   skill: require("../../assets/context-chip-icons/skill.png"),
   terminal: require("../../assets/context-chip-icons/terminal.png"),
+  workflow: require("../../assets/context-chip-icons/workflow.png"),
 } as const satisfies Readonly<Record<string, ImageSourcePropType>>;
 
 export const PROVIDER_CHIP_ICONS: Readonly<
