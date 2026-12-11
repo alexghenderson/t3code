@@ -20,6 +20,7 @@ import {
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   EnvironmentId,
+  type ScopedThreadRef,
   ThreadId,
   type WorkflowRunReference,
   type WorkflowRunSubject,
@@ -48,6 +49,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
+import { OffscreenThreadPanelContext } from "../chat/backgroundThread";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Kbd } from "../ui/kbd";
@@ -62,7 +64,7 @@ import {
   WorkflowReferenceChip,
   WorkflowReferencePanel,
 } from "./WorkflowReferences";
-import WorkflowThreadPane from "./WorkflowThreadPane";
+import WorkflowThreadPane, { useOpenThreadPage } from "./WorkflowThreadPane";
 import {
   RelativeLabel,
   WorkflowChip,
@@ -674,6 +676,15 @@ export function WorkflowInbox({
     onOpenReference(selected.runId, reference, opener);
     focusViewer();
   };
+  const openThreadPage = useOpenThreadPage();
+  const showThreadPage = useStableCallback((threadRef: ScopedThreadRef) =>
+    openThreadPage(threadRef),
+  );
+  // Nothing here shows a thread's right panel: a link opened in a thread's browser shows that
+  // thread's page.
+  const withLinks = (node: ReactNode) => (
+    <OffscreenThreadPanelContext value={showThreadPage}>{node}</OffscreenThreadPanelContext>
+  );
 
   const submit = async (row: WorkflowInboxRow, choice: WorkflowQuestionChoice) => {
     const question = row.ask;
@@ -1050,7 +1061,9 @@ export function WorkflowInbox({
   if (snapshot !== undefined && snapshot.runs.length === 0 && snapshot.workflows.length === 0) {
     // A link to an item or a run still shows, saying why it cannot, rather than vanishing.
     if (viewer !== null) {
-      return <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">{viewer}</div>;
+      return withLinks(
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">{viewer}</div>,
+      );
     }
     if (namedMissing) return notHere;
     return (
@@ -1114,7 +1127,7 @@ export function WorkflowInbox({
     </p>
   );
 
-  return (
+  return withLinks(
     <div ref={root} className="flex min-h-0 min-w-0 flex-1 flex-col">
       {problemAlert}
       <div className="flex min-h-0 min-w-0 flex-1">
@@ -1418,7 +1431,7 @@ export function WorkflowInbox({
           hasLinks={(links?.inApp.length ?? 0) > 0}
         />
       ) : null}
-    </div>
+    </div>,
   );
 }
 
