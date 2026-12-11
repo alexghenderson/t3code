@@ -7,7 +7,10 @@ import {
   workflowReferenceThreadId,
   type WorkflowQuestionView,
 } from "@t3tools/client-runtime/workflows";
+import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
+  type ProjectId,
+  WorkflowReferenceKind,
   workflowQuestionKey,
   type WorkflowQuestion,
   type WorkflowRun,
@@ -15,6 +18,8 @@ import {
   type WorkflowRunsSnapshot,
   type WorkflowStep,
 } from "@t3tools/contracts";
+
+import type { WorkflowPaneTab } from "./workflowPane.logic";
 
 /** A question open on a run: what a row is decided by. */
 export interface WorkflowInboxAsk {
@@ -219,6 +224,87 @@ export function workflowInboxLinks(
   }
   for (const link of row.ask?.view.links ?? []) addExternal(link.label, link.url);
   return { inApp, external };
+}
+
+/** Whether `tab` in the pane beside the queue shows `reference`. */
+export function showsReference(tab: WorkflowPaneTab | null, reference: WorkflowRunSubject) {
+  if (tab === null) return false;
+  if ("thread" in tab) {
+    const address = reference.address as { readonly threadId?: unknown } | null;
+    return reference.kind === "thread" && address?.threadId === tab.thread;
+  }
+  return tab.kind === reference.kind && tab.key === reference.key;
+}
+
+/** Where a pull request a link names lives in the app: what its own view needs to open it. */
+export interface WorkflowLinkedPullRequest {
+  readonly projectId: ProjectId;
+  readonly repository: string;
+  readonly number: number;
+  readonly host?: string | undefined;
+}
+
+/** A link's address without its fragment or a trailing slash, so two ways to write one match. */
+const linkAddress = (url: string) => url.replace(/#.*$/su, "").replace(/\/+$/u, "");
+
+/**
+ * The item a link in a run opens beside it: the run's own at the same address or naming the same
+ * pull request, such as its files tab; else any pull request `pullRequestAt` places in the app,
+ * kept by its address so the pane opens it again from the address bar. Null for anything else.
+ */
+export function workflowLinkReference(
+  references: ReadonlyArray<WorkflowRunSubject>,
+  url: string,
+  pullRequestAt: (url: string) => WorkflowLinkedPullRequest | null,
+): WorkflowRunSubject | null {
+  const address = linkAddress(url);
+  const link = sourceControlClients.parseChangeRequestUrl(url)?.link;
+  const own = references.find((reference) => {
+    if (!opensInApp(reference)) return false;
+    if (reference.url !== null && linkAddress(reference.url) === address) return true;
+    const pullRequest = workflowReferencePullRequest(reference);
+    return (
+      link !== undefined &&
+      pullRequest !== null &&
+      pullRequest.number === link.number &&
+      pullRequest.repository.toLowerCase() === link.repository.toLowerCase()
+    );
+  });
+  if (own !== undefined) return own;
+  if (link === undefined) return null;
+  const pullRequest = pullRequestAt(url);
+  return pullRequest === null
+    ? null
+    : {
+        kind: WorkflowReferenceKind.pullRequest,
+        key: address,
+        address: {
+          projectId: pullRequest.projectId,
+          repository: pullRequest.repository,
+          number: pullRequest.number,
+          ...(pullRequest.host === undefined ? {} : { host: pullRequest.host }),
+        },
+        title: "",
+        // The same item from the click and from the address bar.
+        url: address,
+      };
+}
+
+/**
+ * What `tab` shows: one of the run's items, or a pull request a link opened, which the tab names
+ * by its address. Null while it is neither.
+ */
+export function workflowPaneReference(
+  references: ReadonlyArray<WorkflowRunSubject>,
+  tab: WorkflowPaneTab | null,
+  pullRequestAt: (url: string) => WorkflowLinkedPullRequest | null,
+): WorkflowRunSubject | null {
+  if (tab === null) return null;
+  const own = references.find((reference) => showsReference(tab, reference));
+  if (own !== undefined) return own;
+  if (!("kind" in tab) || tab.kind !== WorkflowReferenceKind.pullRequest) return null;
+  const linked = workflowLinkReference([], tab.key, pullRequestAt);
+  return linked !== null && showsReference(tab, linked) ? linked : null;
 }
 
 /** The thread the run's latest agent step ran in, which its links open beside when they name none. */
