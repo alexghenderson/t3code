@@ -22934,5 +22934,7 @@
   "f00311b4a9de9529": "Arbetsflödeskörningar kan inte ingå i ett svar",
   "539225bd885c1386": "Undanlagda arbetsflödeskörningar kan inte ingå i ett svar",
   "2a772b1cd2d1662e": "Den bifogade arbetsflödeskörningen finns på en annan dator",
-  "c970ee706649f46a": "Ingen dator kan läsa alla bifogade arbetsflödeskörningar. Välj en dator i inmatningsfältet eller ta bort körningarna."
+  "c970ee706649f46a": "Ingen dator kan läsa alla bifogade arbetsflödeskörningar. Välj en dator i inmatningsfältet eller ta bort körningarna.",
+  "e82d8349bc68f3a9": "Kopiera körnings-ID",
+  "a9bf9a36b20fcd22": "Kopiera arbetsflödesnamn"
 }

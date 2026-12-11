@@ -82,6 +82,7 @@ import {
 } from "@t3tools/client-runtime/workflows";
 import type { WorkflowPaneTab } from "./workflowPane.logic";
 import { WorkflowReferenceChip } from "./WorkflowReferences";
+import { WorkflowRunCopyMenu } from "./WorkflowRunCopyMenu";
 import { useWorkflowLinks } from "./useWorkflowLinks";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
 
@@ -531,6 +532,7 @@ export function WorkflowRunFeed({
           <div className="flex items-center gap-2">
             <h2 className="min-w-0 flex-1 text-base font-semibold break-words">{run.title}</h2>
             <WorkflowStateWord node={node} />
+            <WorkflowRunCopyMenu runId={run.runId} workflow={run.workflow} />
             {ended ? null : (
               <Button
                 size="xs"

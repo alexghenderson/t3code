@@ -22799,5 +22799,7 @@
   "f00311b4a9de9529": "Workflow runs can't go in an answer",
   "539225bd885c1386": "Stashed workflow runs can't go in an answer",
   "2a772b1cd2d1662e": "Attached workflow run is on another machine",
-  "c970ee706649f46a": "No machine can read every attached workflow run. Choose a machine in the composer or remove the runs."
+  "c970ee706649f46a": "No machine can read every attached workflow run. Choose a machine in the composer or remove the runs.",
+  "e82d8349bc68f3a9": "Copy run ID",
+  "a9bf9a36b20fcd22": "Copy workflow name"
 }
