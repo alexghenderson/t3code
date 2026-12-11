@@ -83,7 +83,7 @@ export function useOpenChangeRequestLink(
     MouseEvent<HTMLElement>,
     "preventDefault" | "stopPropagation" | "metaKey" | "ctrlKey"
   > &
-    Partial<Pick<MouseEvent<HTMLElement>, "button" | "shiftKey" | "altKey">>,
+    Partial<Pick<MouseEvent<HTMLElement>, "button" | "shiftKey" | "altKey" | "currentTarget">>,
   targetUrl: string,
   targetThreadRef?: ScopedThreadRef,
   targetEnvironmentId?: EnvironmentId,
@@ -106,7 +106,12 @@ export function useOpenChangeRequestLink(
     const clickedThreadRef = targetThreadRef ?? threadRef;
     const resolvedThreadRef = clickedThreadRef ? rightPanelHostRef(clickedThreadRef) : undefined;
     const resolvedPanelRef = panelRef ?? resolvedThreadRef;
+    // Read now: a deferred open runs after the click, when the event no longer names its target.
+    const opener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     const openPullRequest = () => {
+      // Where the thread's panel is out of sight, as beside a workflow run, the host shows the
+      // pull request itself when it can, without leaving the page.
+      if (offscreenPanel?.openInPlace(targetUrl, opener) === true) return true;
       const target = pullRequestLinkPanelTarget({
         url: targetUrl,
         environmentId: clickedThreadRef?.environmentId ?? targetEnvironmentId,

@@ -73,6 +73,7 @@ import {
   type WorkflowRunNode,
   type WorkflowRunTone,
 } from "@t3tools/client-runtime/workflows";
+import { workflowDistinctReferences } from "./workflowInbox.logic";
 import type { WorkflowPaneTab } from "./workflowPane.logic";
 import { WorkflowReferenceChip } from "./WorkflowReferences";
 import { WorkflowRunCopyMenu } from "./WorkflowRunCopyMenu";
@@ -294,7 +295,8 @@ export function WorkflowRunFeed({
     ? Date.parse(run.endedAt) - Date.parse(run.startedAt)
     : wholeSeconds(nowMs - Date.parse(run.startedAt));
   const steps = detail.data?.steps;
-  const references = detail.data?.references ?? [];
+  // A web address the run's own pull request or issue already stands for gets no chip of its own.
+  const references = workflowDistinctReferences(detail.data?.references ?? []);
   // An open transcript is one thread in one environment; `env` is absent for the run's own.
   const openThread = shownTab !== null && "thread" in shownTab ? shownTab : null;
   const chip = (reference: WorkflowRunReference, small = false) => (
