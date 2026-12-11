@@ -250,7 +250,8 @@ const linkAddress = (url: string) => url.replace(/#.*$/su, "").replace(/\/+$/u, 
 /**
  * The item a link in a run opens beside it: the run's own at the same address or naming the same
  * pull request, such as its files tab; else any pull request `pullRequestAt` places in the app,
- * kept by its address so the pane opens it again from the address bar. Null for anything else.
+ * kept by its canonical address so the pane opens it again from the address bar. Null for anything
+ * else.
  */
 export function workflowLinkReference(
   references: ReadonlyArray<WorkflowRunSubject>,
@@ -258,7 +259,8 @@ export function workflowLinkReference(
   pullRequestAt: (url: string) => WorkflowLinkedPullRequest | null,
 ): WorkflowRunSubject | null {
   const address = linkAddress(url);
-  const link = sourceControlClients.parseChangeRequestUrl(url)?.link;
+  const parsed = sourceControlClients.parseChangeRequestUrl(url);
+  const link = parsed?.link;
   const own = references.find((reference) => {
     if (!opensInApp(reference)) return false;
     if (reference.url !== null && linkAddress(reference.url) === address) return true;
@@ -271,13 +273,22 @@ export function workflowLinkReference(
     );
   });
   if (own !== undefined) return own;
-  if (link === undefined) return null;
+  if (parsed === null || link === undefined) return null;
   const pullRequest = pullRequestAt(url);
+  // One tab per pull request, however the link names it: its files tab, a comment, a query. The
+  // pane opens it at its summary, so nothing past its own address is kept.
+  const canonical =
+    parsed.definition.changeRequestUrl({
+      host: link.host,
+      repository: link.repository,
+      number: link.number,
+      webUrl: link.repositoryUrl,
+    }) ?? address;
   return pullRequest === null
     ? null
     : {
         kind: WorkflowReferenceKind.pullRequest,
-        key: address,
+        key: canonical,
         address: {
           projectId: pullRequest.projectId,
           repository: pullRequest.repository,
@@ -286,7 +297,7 @@ export function workflowLinkReference(
         },
         title: "",
         // The same item from the click and from the address bar.
-        url: address,
+        url: canonical,
       };
 }
 
