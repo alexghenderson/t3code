@@ -287,6 +287,13 @@ interface ChatMarkdownProps {
   /** The change request's repository, when it can differ from the checkout at `cwd`. */
   sourceControlMediaRepository?: string | undefined;
   headingLevelOffset?: number | undefined;
+  /** For markdown outside any thread, such as a workflow run's: where its links open. */
+  linkHost?: ChatMarkdownLinkHost | undefined;
+}
+
+export interface ChatMarkdownLinkHost {
+  /** The thread whose integrated browser web links open in, or null when none can. */
+  readonly browserThreadRef: ScopedThreadRef | null;
 }
 
 export interface ChatMarkdownContextReference {
@@ -598,6 +605,7 @@ function useChatMarkdownState(
     threadRef,
     pullRequestPanelRef,
     environmentId: explicitEnvironmentId,
+    linkHost,
     onTaskListChange,
     isStreaming = false,
     previewMarkdownFences = false,
@@ -669,6 +677,9 @@ function useChatMarkdownState(
   const environmentId = threadRef?.environmentId ?? explicitEnvironmentId ?? null;
   const canOperateHost = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
+  // Markdown outside a thread opens web links in the browser of the thread its host names.
+  const browserThreadRef = threadRef ?? linkHost?.browserThreadRef ?? undefined;
+  const canBrowse = threadRef === undefined ? browserThreadRef !== undefined : canOperatePreview;
   const showOffscreenPanel = use(OffscreenThreadPanelContext);
   const isClientHost = useAtomValue(clientHostEnvironmentAtom(environmentId));
   const remoteOpen = useRemoteOpenResolution(environmentId);
@@ -861,7 +872,7 @@ function useChatMarkdownState(
     await pullRequestLinking.changeLink(threadRef, href, linked);
   };
   const openExternalLinkInPreview = (url: string) => {
-    if (!threadRef || !canOperatePreview) {
+    if (!browserThreadRef || !canBrowse) {
       return Promise.resolve(
         AsyncResult.failure<void, BrowserPreviewUnavailableError>(
           Cause.fail(
@@ -872,10 +883,10 @@ function useChatMarkdownState(
         ),
       );
     }
-    return openUrlInPreview({ threadRef, url, openPreview }).then((result) => {
+    return openUrlInPreview({ threadRef: browserThreadRef, url, openPreview }).then((result) => {
       if (result._tag === "Success") {
-        recordVisitForThread(threadRef, url);
-        showOffscreenPanel?.(threadRef);
+        recordVisitForThread(browserThreadRef, url);
+        showOffscreenPanel?.(browserThreadRef);
       } else if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         if (isBrowserSettingsReadError(error)) {
@@ -1147,6 +1158,7 @@ function useChatMarkdownState(
     environmentId,
     expandMedia,
     fileLinkChip,
+    browserThreadRef,
     sourceControlMedia,
     sourceControlMediaRepository,
     renderContextReference,
@@ -1400,6 +1412,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       updateThreadPullRequestLink,
       fileLinkChip,
       renderContextReference,
+      browserThreadRef,
     } = use(ChatMarkdownRendererContext);
     const text = use(ChatMarkdownTextContext);
     const citation = href ? parseAssistantCitationHref(href) : null;
@@ -1499,8 +1512,11 @@ const CHAT_MARKDOWN_COMPONENTS = {
                   if (target !== null) preloadPullRequestDetailPanel();
                 }
               : undefined;
+      // A host names a thread for its links only once it has checked that one can take them.
       const canOpenInPreview =
-        canOperatePreview && Boolean(threadRef && isPreviewAvailableFor(threadRef.environmentId));
+        threadRef === undefined
+          ? browserThreadRef !== undefined
+          : canOperatePreview && isPreviewAvailableFor(threadRef.environmentId);
       const linkChildren = <MarkdownLinkContext value>{children}</MarkdownLinkContext>;
       const link = (
         <a

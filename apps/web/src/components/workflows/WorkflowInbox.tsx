@@ -65,6 +65,7 @@ import {
   WorkflowReferencePanel,
 } from "./WorkflowReferences";
 import WorkflowThreadPane, { useOpenThreadPage } from "./WorkflowThreadPane";
+import { useWorkflowLinks, WorkflowLinksContext } from "./useWorkflowLinks";
 import {
   RelativeLabel,
   WorkflowChip,
@@ -86,6 +87,7 @@ import {
   type WorkflowInboxFilter,
   type WorkflowInboxLinks,
   type WorkflowInboxRow,
+  workflowRunLatestThread,
 } from "./workflowInbox.logic";
 
 const isWorkflowRequestError = Schema.is(WorkflowRequestError);
@@ -680,10 +682,15 @@ export function WorkflowInbox({
   const showThreadPage = useStableCallback((threadRef: ScopedThreadRef) =>
     openThreadPage(threadRef),
   );
+  const linksHost = {
+    runThread: ask?.question.thread ?? workflowRunLatestThread(detail.data?.steps),
+  };
   // Nothing here shows a thread's right panel: a link opened in a thread's browser shows that
   // thread's page.
   const withLinks = (node: ReactNode) => (
-    <OffscreenThreadPanelContext value={showThreadPage}>{node}</OffscreenThreadPanelContext>
+    <OffscreenThreadPanelContext value={showThreadPage}>
+      <WorkflowLinksContext value={linksHost}>{node}</WorkflowLinksContext>
+    </OffscreenThreadPanelContext>
   );
 
   const submit = async (row: WorkflowInboxRow, choice: WorkflowQuestionChoice) => {
@@ -1100,7 +1107,11 @@ export function WorkflowInbox({
 
   const previewHidden = !wide && !listHidden;
   const linkActions = (
-    <LinkActions hasInApp={(links?.inApp.length ?? 0) > 0} external={links?.external ?? []} />
+    <LinkActions
+      environmentId={environmentId}
+      hasInApp={(links?.inApp.length ?? 0) > 0}
+      external={links?.external ?? []}
+    />
   );
   // With `decides`, the question is decided below the run, so the feed's way to it closes the run.
   const runFeed = (node: WorkflowRunNode, context: ReactNode, decides = false) => (
@@ -1375,6 +1386,7 @@ export function WorkflowInbox({
           ) : (
             <InboxPreview
               key={ask.key}
+              environmentId={environmentId}
               row={selected}
               ask={ask}
               kindLabel={kindLabel(ask.kind)}
@@ -1595,6 +1607,7 @@ function RowAge({ value, nowMs }: { readonly value: string | null; readonly nowM
 }
 
 function InboxPreview({
+  environmentId,
   row,
   ask,
   kindLabel,
@@ -1621,6 +1634,7 @@ function InboxPreview({
   runOpen,
   runDetail,
 }: {
+  readonly environmentId: EnvironmentId;
   readonly row: WorkflowInboxRow;
   readonly ask: WorkflowInboxAsk;
   readonly kindLabel: string;
@@ -1653,6 +1667,7 @@ function InboxPreview({
   const gt = useGT();
   const [reasonFocused, setReasonFocused] = useState(false);
   const { view } = ask;
+  const workflowLinks = useWorkflowLinks(environmentId, ask.question.thread);
   const { run } = row;
   const armedChoice = view.choices.find((choice) => choice.value === armed) ?? null;
   const needsReason = armedChoice?.requireReason === true && reason.trim() === "";
@@ -1713,6 +1728,7 @@ function InboxPreview({
                   href={link.url}
                   target="_blank"
                   rel="noreferrer"
+                  {...workflowLinks.anchor(link.url)}
                   className="inline-flex items-center gap-1 rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none"
                 >
                   {link.label}
@@ -1746,7 +1762,13 @@ function InboxPreview({
           <div className="max-w-[72ch] px-4 py-3">
             <h3 className="text-sm font-medium">{view.title}</h3>
             {view.body ? (
-              <ChatMarkdown text={view.body} cwd={undefined} className="mt-1.5 text-sm" />
+              <ChatMarkdown
+                text={view.body}
+                cwd={undefined}
+                environmentId={environmentId}
+                linkHost={workflowLinks.markdown}
+                className="mt-1.5 text-sm"
+              />
             ) : null}
             <Evidence steps={steps} />
           </div>
@@ -1919,12 +1941,15 @@ function RunContext({
 
 /** Beside the run's linked items: the key that opens them, and links the app has no view for. */
 function LinkActions({
+  environmentId,
   hasInApp,
   external,
 }: {
+  readonly environmentId: EnvironmentId;
   readonly hasInApp: boolean;
   readonly external: WorkflowInboxLinks["external"];
 }) {
+  const workflowLinks = useWorkflowLinks(environmentId);
   return (
     <>
       {hasInApp ? <Kbd>L</Kbd> : null}
@@ -1934,6 +1959,7 @@ function LinkActions({
           href={link.url}
           target="_blank"
           rel="noreferrer"
+          {...workflowLinks.anchor(link.url)}
           className="inline-flex items-center gap-1 rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none"
         >
           {link.label}
@@ -2010,6 +2036,7 @@ function LinkedViewer({
 }) {
   const gt = useGT();
   const openReferencePage = useOpenReferencePage(environmentId);
+  const workflowLinks = useWorkflowLinks(environmentId);
   // A subject read from the run list says nothing of its state; the panel only shows one it has.
   const full: WorkflowRunReference | null =
     reference === null ? null : { state: null, steps: [], origin: "step", ...reference };
@@ -2038,7 +2065,14 @@ function LinkedViewer({
             size="icon-xs"
             variant="ghost"
             aria-label={gt`Open on the web`}
-            render={<a href={reference.url} target="_blank" rel="noreferrer" />}
+            render={
+              <a
+                href={reference.url}
+                target="_blank"
+                rel="noreferrer"
+                {...workflowLinks.anchor(reference.url)}
+              />
+            }
           >
             <ExternalLinkIcon />
           </Button>
