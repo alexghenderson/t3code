@@ -17,6 +17,7 @@ import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { PullRequestDetailPanel } from "../pullRequest/PullRequestDetailPanel";
 import { PULL_REQUEST_STATE_PRESENTATION } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
+import { useWorkflowLinks } from "./useWorkflowLinks";
 
 /** A reference, or a run's subject, which says nothing of where it stands. */
 type Shown = WorkflowRunSubject & Partial<Pick<WorkflowRunReference, "state">>;
@@ -158,6 +159,7 @@ export function WorkflowReferencePanel({
   readonly environmentId: EnvironmentId;
   readonly reference: WorkflowRunReference;
 }) {
+  const links = useWorkflowLinks(environmentId);
   const issue = workflowReferenceIssue(reference);
   if (issue !== null) {
     return <IssueDetailPanel environmentId={environmentId} reference={issue} />;
@@ -193,7 +195,14 @@ export function WorkflowReferencePanel({
         <Button
           size="sm"
           variant="outline"
-          render={<a href={reference.url} target="_blank" rel="noreferrer" />}
+          render={
+            <a
+              href={reference.url}
+              target="_blank"
+              rel="noreferrer"
+              {...links.anchor(reference.url)}
+            />
+          }
         >
           <T>Open</T>
           <ExternalLinkIcon aria-hidden />

@@ -13,6 +13,7 @@ import {
   type WorkflowRun,
   type WorkflowRunSubject,
   type WorkflowRunsSnapshot,
+  type WorkflowStep,
 } from "@t3tools/contracts";
 
 /** A question open on a run: what a row is decided by. */
@@ -218,4 +219,14 @@ export function workflowInboxLinks(
   }
   for (const link of row.ask?.view.links ?? []) addExternal(link.label, link.url);
   return { inApp, external };
+}
+
+/** The thread the run's latest agent step ran in, which its links open beside when they name none. */
+export function workflowRunLatestThread(
+  steps: ReadonlyArray<WorkflowStep> | undefined,
+): { readonly threadId: string; readonly environmentId: string | null } | null {
+  const step = steps?.findLast((candidate) => candidate.kind === "agent" && candidate.threadId);
+  return step?.threadId == null
+    ? null
+    : { threadId: step.threadId, environmentId: step.environmentId };
 }
