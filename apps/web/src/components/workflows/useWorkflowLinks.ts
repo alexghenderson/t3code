@@ -38,21 +38,26 @@ import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
 export interface WorkflowLinksHost {
   /** The thread a link opens beside when it names none: the latest agent's, or the asker's. */
   readonly runThread: WorkflowThreadTarget | null;
+  /** Shows the item a link names beside the run; false when it names none the pane can show. */
+  readonly openInPlace: (href: string, opener: HTMLElement | null) => boolean;
 }
 
 export const WorkflowLinksContext = createContext<WorkflowLinksHost | null>(null);
 
 /**
- * How links in a run open. A plain click follows the "Open links in" setting; web pages open in
- * the integrated browser beside `thread`, or the run's latest agent thread, and that thread's
- * page then shows them.
+ * How links in a run open. A plain click shows an item the pane can show beside the run, else
+ * follows the "Open links in" setting; web pages open in the integrated browser beside `thread`,
+ * or the run's latest agent thread, and that thread's page then shows them.
  */
 export function useWorkflowLinks(
   environmentId: EnvironmentId,
   thread?: WorkflowThreadTarget | null,
 ): {
   readonly markdown: ChatMarkdownLinkHost;
-  readonly anchor: (href: string) => {
+  readonly anchor: (
+    href: string,
+    options?: { readonly inPlace?: boolean },
+  ) => {
     readonly onClick: (event: MouseEvent<HTMLElement>) => void;
     readonly onAuxClick: (event: MouseEvent<HTMLElement>) => void;
     readonly onContextMenu: (event: MouseEvent<HTMLElement>) => void;
@@ -115,9 +120,20 @@ export function useWorkflowLinks(
     await openExternal(href);
   };
 
-  const anchor = (href: string) => ({
+  const anchor = (href: string, options?: { readonly inPlace?: boolean }) => ({
     onClick: (event: MouseEvent<HTMLElement>) => {
       if (event.defaultPrevented) return;
+      const plain =
+        event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+      if (
+        plain &&
+        options?.inPlace !== false &&
+        host?.openInPlace(href, event.currentTarget) === true
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (
         resolveLinkTarget({
           url: href,
@@ -173,7 +189,7 @@ export function useWorkflowLinks(
   });
 
   return {
-    markdown: { browserThreadRef },
+    markdown: { openInPlace: host?.openInPlace, browserThreadRef },
     anchor,
   };
 }

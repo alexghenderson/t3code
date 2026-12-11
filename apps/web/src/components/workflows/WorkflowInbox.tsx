@@ -6,10 +6,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { resolveChangeRequestLinkTarget } from "@t3tools/client-runtime/change-request-links";
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
   listedWorkflowRuns,
+  workflowReferencePullRequest,
   workflowResultLines,
   workflowRunInvolves,
   workflowRunLists,
@@ -42,9 +44,11 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useClientSettings } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn, isMacPlatform } from "../../lib/utils";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -75,6 +79,7 @@ import {
 import { useWorkflowRunPhase, WORKFLOW_TONE_TEXT, WorkflowRunTrack } from "./WorkflowRunProgress";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
 import {
+  showsReference,
   workflowInboxLinks,
   workflowInboxNext,
   workflowInboxPrimaryLink,
@@ -87,6 +92,8 @@ import {
   type WorkflowInboxFilter,
   type WorkflowInboxLinks,
   type WorkflowInboxRow,
+  workflowLinkReference,
+  workflowPaneReference,
   workflowRunLatestThread,
 } from "./workflowInbox.logic";
 
@@ -188,16 +195,6 @@ interface Answered {
 
 export type WorkflowsScope = "needs-you" | "all";
 
-/** Whether `tab` in the pane beside the queue shows `reference`. */
-const showsReference = (tab: WorkflowPaneTab | null, reference: WorkflowRunSubject) => {
-  if (tab === null) return false;
-  if ("thread" in tab) {
-    const address = reference.address as { readonly threadId?: unknown } | null;
-    return reference.kind === "thread" && address?.threadId === tab.thread;
-  }
-  return tab.kind === reference.kind && tab.key === reference.key;
-};
-
 /**
  * Workflows as one workspace: a dense list to scan and filter, and the picked row beside it. A
  * row with a question open is decided right there, in either scope; one without shows its run.
@@ -235,7 +232,7 @@ export function WorkflowInbox({
   readonly onOpenReference: (
     runId: string,
     reference: WorkflowRunSubject,
-    opener: HTMLButtonElement | null,
+    opener: HTMLElement | null,
   ) => void;
   readonly onCloseLinked: () => void;
   /** Shows an agent step's thread in place of the detail, on the environment it runs in. */
@@ -452,11 +449,31 @@ export function WorkflowInbox({
     ...(detail.data?.references ?? []),
     ...(rowDetail.data?.references ?? []),
   ];
+  // A pull request any link names opens beside the run, as in a thread, in the run's environment.
+  const projects = useProjects();
+  const pullRequestsReadable =
+    useAtomValue(serverEnvironment.configValueAtom(environmentId)) !== null;
+  const pullRequestsInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
+  const pullRequestAt = (url: string) => {
+    const target = resolveChangeRequestLinkTarget({
+      url,
+      projects,
+      configLoaded: (candidate) => candidate === environmentId && pullRequestsReadable,
+      environmentId,
+      lendHostProject: true,
+    });
+    return target === null
+      ? null
+      : {
+          projectId: target.project.id,
+          repository: target.repository,
+          number: target.number,
+          host: target.host,
+        };
+  };
   // An item belongs to the run the link names; a link that names none shows no other run's.
   const shownReference =
-    shownTab === null || selectedRunId === null
-      ? null
-      : (runReferences.find((reference) => showsReference(shownTab, reference)) ?? null);
+    selectedRunId === null ? null : workflowPaneReference(runReferences, shownTab, pullRequestAt);
   const referencesError = detail.error ?? rowDetail.error ?? null;
   const referencesLoaded =
     detail.data != null && (selected?.runId === detailRunId || rowDetail.data != null);
@@ -671,22 +688,37 @@ export function WorkflowInbox({
     onOpenReference(selected.runId, target, null);
     focusViewer();
   };
-  const openLink = (reference: WorkflowRunSubject, opener: HTMLButtonElement) => {
+  const openLink = (reference: WorkflowRunSubject, opener: HTMLElement) => {
     if (selected === null) return;
     if (showsReference(shownTab, reference)) return closeLinked();
     if (shownTab === null) openedFrom.current = opener;
     onOpenReference(selected.runId, reference, opener);
     focusViewer();
   };
+  /** A link in the run to an item the pane shows: shown there, not toggled, as a chip would. */
+  const openInPlace = useStableCallback((href: string, opener: HTMLElement | null) => {
+    if (selected === null) return false;
+    const reference = workflowLinkReference(runReferences, href, pullRequestAt);
+    if (reference === null) return false;
+    if (workflowReferencePullRequest(reference) !== null && !pullRequestsInApp) return false;
+    setReading(true);
+    if (!showsReference(shownTab, reference)) {
+      if (shownTab === null) openedFrom.current = opener;
+      onOpenReference(selected.runId, reference, opener);
+    }
+    focusViewer();
+    return true;
+  });
   const openThreadPage = useOpenThreadPage();
   const showThreadPage = useStableCallback((threadRef: ScopedThreadRef) =>
     openThreadPage(threadRef),
   );
   const linksHost = {
     runThread: ask?.question.thread ?? workflowRunLatestThread(detail.data?.steps),
+    openInPlace,
   };
   // Nothing here shows a thread's right panel: a link opened in a thread's browser shows that
-  // thread's page.
+  // thread's page, and a link to an item the pane shows opens it beside the run.
   const withLinks = (node: ReactNode) => (
     <OffscreenThreadPanelContext value={showThreadPage}>
       <WorkflowLinksContext value={linksHost}>{node}</WorkflowLinksContext>
@@ -1649,7 +1681,7 @@ function InboxPreview({
   readonly steps: ReadonlyArray<WorkflowStep>;
   readonly links: WorkflowInboxLinks;
   readonly isShown: (reference: WorkflowRunSubject) => boolean;
-  readonly onOpenLink: (reference: WorkflowRunSubject, opener: HTMLButtonElement) => void;
+  readonly onOpenLink: (reference: WorkflowRunSubject, opener: HTMLElement) => void;
   /** Focus is where the queue's keys work, so the decision hint can offer them. */
   readonly keysHere: boolean;
   /** The linked item's own view, shown over the question; the decision below stays. */
@@ -2065,12 +2097,13 @@ function LinkedViewer({
             size="icon-xs"
             variant="ghost"
             aria-label={gt`Open on the web`}
+            // It is open here already; the web is the other place it opens.
             render={
               <a
                 href={reference.url}
                 target="_blank"
                 rel="noreferrer"
-                {...workflowLinks.anchor(reference.url)}
+                {...workflowLinks.anchor(reference.url, { inPlace: false })}
               />
             }
           >

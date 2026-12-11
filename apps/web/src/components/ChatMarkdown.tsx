@@ -292,6 +292,8 @@ interface ChatMarkdownProps {
 }
 
 export interface ChatMarkdownLinkHost {
+  /** Takes a plain click on a link itself, such as a pull request opening beside a run; true when taken. */
+  readonly openInPlace?: ((href: string, opener: HTMLElement | null) => boolean) | undefined;
   /** The thread whose integrated browser web links open in, or null when none can. */
   readonly browserThreadRef: ScopedThreadRef | null;
 }
@@ -1159,6 +1161,7 @@ function useChatMarkdownState(
     expandMedia,
     fileLinkChip,
     browserThreadRef,
+    linkHost,
     sourceControlMedia,
     sourceControlMediaRepository,
     renderContextReference,
@@ -1413,6 +1416,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       fileLinkChip,
       renderContextReference,
       browserThreadRef,
+      linkHost,
     } = use(ChatMarkdownRendererContext);
     const text = use(ChatMarkdownTextContext);
     const citation = href ? parseAssistantCitationHref(href) : null;
@@ -1547,6 +1551,20 @@ const CHAT_MARKDOWN_COMPONENTS = {
             onClick?.(event);
             if (isSameDocumentLink && href) {
               handleMarkdownFragmentClick(event, href);
+              return;
+            }
+            if (
+              href &&
+              !event.defaultPrevented &&
+              event.button === 0 &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.shiftKey &&
+              !event.altKey &&
+              linkHost?.openInPlace?.(href, event.currentTarget) === true
+            ) {
+              event.preventDefault();
+              event.stopPropagation();
               return;
             }
             if (
@@ -1705,6 +1723,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             confirmBeforeOpen={confirmBeforeOpen}
             startOpen={startDeferredLinkOpen}
             onOpenPullRequest={(targetUrl) =>
+              linkHost?.openInPlace?.(targetUrl, null) === true ||
               openChangeRequestLink(
                 {
                   metaKey: false,

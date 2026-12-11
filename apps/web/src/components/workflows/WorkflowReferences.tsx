@@ -195,12 +195,13 @@ export function WorkflowReferencePanel({
         <Button
           size="sm"
           variant="outline"
+          // Shown here already: the web is the other place it opens.
           render={
             <a
               href={reference.url}
               target="_blank"
               rel="noreferrer"
-              {...links.anchor(reference.url)}
+              {...links.anchor(reference.url, { inPlace: false })}
             />
           }
         >
