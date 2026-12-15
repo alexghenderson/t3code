@@ -3,6 +3,7 @@ import { ProjectId, type WorkflowRunSubject, type WorkflowRunsSnapshot } from "@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  showsReference,
   workflowDistinctReferences,
   workflowInAppReference,
   workflowInboxNext,
@@ -152,6 +153,20 @@ describe("workflow links", () => {
     expect(
       workflowPaneReference([], { kind: pullRequest.kind, key: pullRequest.key }, elsewhere),
     ).toBeNull();
+  });
+
+  it("shows none of the run's items in a thread's browser, though the thread is one of them", () => {
+    const thread: WorkflowRunSubject = {
+      kind: "thread",
+      key: "t1",
+      address: { threadId: "t1" },
+      title: "Agent",
+      url: null,
+    };
+    const browser = { browser: "t1" };
+    expect(showsReference({ thread: "t1" }, thread)).toBe(true);
+    expect(showsReference(browser, thread)).toBe(false);
+    expect(workflowPaneReference([...references, thread], browser, elsewhere)).toBeNull();
   });
 });
 

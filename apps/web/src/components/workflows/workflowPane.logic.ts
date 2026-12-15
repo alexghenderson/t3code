@@ -7,6 +7,8 @@ import { WorkflowReferenceKind } from "@t3tools/contracts";
 export type WorkflowPaneTab =
   /** An agent's thread, and the linked environment it is in when not the run's own. */
   | { readonly thread: string; readonly env?: string }
+  /** An agent thread's integrated browser, on the linked environment when not the run's own. */
+  | { readonly browser: string; readonly env?: string }
   /** One of the run's references, by its kind and key. */
   | { readonly kind: string; readonly key: string };
 
@@ -28,12 +30,19 @@ const text = (value: unknown, longest = LONGEST): value is string =>
 function readTab(raw: unknown): WorkflowPaneTab | null {
   if (typeof raw !== "object" || raw === null) return null;
   const fields = raw as Readonly<Record<string, unknown>>;
+  // Blank ids cannot be made into a ThreadId or EnvironmentId, and a blank env is not this one.
+  const blankEnv = text(fields.env) && !fields.env.trim();
   if (text(fields.thread)) {
-    // Blank ids cannot be made into a ThreadId or EnvironmentId, and a blank env is not this one.
-    if (!fields.thread.trim() || (text(fields.env) && !fields.env.trim())) return null;
+    if (!fields.thread.trim() || blankEnv) return null;
     return text(fields.env)
       ? { thread: fields.thread, env: fields.env }
       : { thread: fields.thread };
+  }
+  if (text(fields.browser)) {
+    if (!fields.browser.trim() || blankEnv) return null;
+    return text(fields.env)
+      ? { browser: fields.browser, env: fields.env }
+      : { browser: fields.browser };
   }
   if (!text(fields.kind)) return null;
   return text(fields.key, fields.kind === WorkflowReferenceKind.url ? LONGEST_URL : LONGEST)
@@ -41,10 +50,27 @@ function readTab(raw: unknown): WorkflowPaneTab | null {
     : null;
 }
 
-const sameWorkflowPaneTab = (left: WorkflowPaneTab, right: WorkflowPaneTab) =>
+export const isWorkflowBrowserTab = (
+  tab: WorkflowPaneTab | null,
+): tab is Extract<WorkflowPaneTab, { readonly browser: string }> =>
+  tab !== null && "browser" in tab;
+
+export const sameWorkflowPaneTab = (left: WorkflowPaneTab, right: WorkflowPaneTab) =>
   "thread" in left
     ? "thread" in right && left.thread === right.thread && left.env === right.env
-    : "kind" in right && left.kind === right.kind && left.key === right.key;
+    : "browser" in left
+      ? "browser" in right && left.browser === right.browser && left.env === right.env
+      : "kind" in right && left.kind === right.kind && left.key === right.key;
+
+/** The browser tab of `thread`, which names its environment only when it is not the run's. */
+export function workflowBrowserTab(
+  thread: { readonly threadId: string; readonly environmentId: string },
+  runEnvironmentId: string,
+): WorkflowPaneTab {
+  return thread.environmentId === runEnvironmentId
+    ? { browser: thread.threadId }
+    : { browser: thread.threadId, env: thread.environmentId };
+}
 
 /** The pane an address names, without what it cannot read or holds twice. */
 export function readWorkflowPane(rawPane: unknown, rawTab: unknown): WorkflowPaneState {

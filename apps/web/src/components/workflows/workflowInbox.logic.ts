@@ -261,6 +261,8 @@ export function showsReference(tab: WorkflowPaneTab | null, reference: WorkflowR
     const address = reference.address as { readonly threadId?: unknown } | null;
     return reference.kind === "thread" && address?.threadId === tab.thread;
   }
+  // A thread's browser is no item of the run's.
+  if ("browser" in tab) return false;
   return tab.kind === reference.kind && tab.key === reference.key;
 }
 

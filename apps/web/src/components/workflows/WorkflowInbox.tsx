@@ -50,6 +50,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn, isMacPlatform } from "../../lib/utils";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { rightPanelHostRef } from "../../rightPanelStore";
 import { readProjects } from "../../state/entities";
 import { environmentProjects } from "../../state/projects";
 import { environmentShell } from "../../state/shell";
@@ -66,12 +67,18 @@ import { ScrollArea } from "../ui/scroll-area";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
-import type { WorkflowPaneTab } from "./workflowPane.logic";
+import {
+  isWorkflowBrowserTab,
+  sameWorkflowPaneTab,
+  workflowBrowserTab,
+  type WorkflowPaneTab,
+} from "./workflowPane.logic";
 import {
   useOpenReferencePage,
   WorkflowReferenceChip,
   WorkflowReferencePanel,
 } from "./WorkflowReferences";
+import WorkflowBrowserPane from "./WorkflowBrowserPane";
 import WorkflowThreadPane, { useOpenThreadPage } from "./WorkflowThreadPane";
 import { WorkflowRunCopyMenu } from "./WorkflowRunCopyMenu";
 import { useWorkflowLinks, WorkflowLinksContext } from "./useWorkflowLinks";
@@ -288,6 +295,7 @@ export function WorkflowInbox({
   onOpenReference,
   onCloseLinked,
   onOpenThread,
+  onOpenBrowser,
   onOpenDefinitions,
   solo = false,
 }: {
@@ -312,6 +320,11 @@ export function WorkflowInbox({
   readonly onCloseLinked: () => void;
   /** Shows an agent step's thread in place of the detail, on the environment it runs in. */
   readonly onOpenThread: (runId: string, thread: WorkflowThreadTarget) => void;
+  /** Shows a thread's integrated browser in place of the detail, once a link opened in it. */
+  readonly onOpenBrowser: (
+    runId: string,
+    thread: { readonly threadId: string; readonly environmentId: string },
+  ) => void;
   readonly onOpenDefinitions: () => void;
   /** Only the run the address names, without the list or its keys. */
   readonly solo?: boolean;
@@ -796,14 +809,30 @@ export function WorkflowInbox({
   const showThreadPage = useStableCallback((threadRef: ScopedThreadRef) =>
     openThreadPage(threadRef),
   );
-  const offscreenPanel = { showThreadPage, openInPlace };
+  /** A link opened in a thread's browser: that browser, beside the run. */
+  const showBrowser = useStableCallback((threadRef: ScopedThreadRef) => {
+    if (selected === null) return openThreadPage(threadRef);
+    // A side chat's links open in its parent's browser, which is the one to show.
+    const host = rightPanelHostRef(threadRef);
+    const tab = workflowBrowserTab(host, environmentId);
+    setReading(true);
+    if (shownTab === null) {
+      const focused = document.activeElement;
+      openedFrom.current = focused instanceof HTMLElement ? focused : null;
+    }
+    if (shownTab === null || !sameWorkflowPaneTab(shownTab, tab)) {
+      onOpenBrowser(selected.runId, host);
+    }
+    focusViewer();
+  });
+  const offscreenPanel = { showThreadPage, showBrowser, openInPlace };
   const linksHost = {
     runThread: ask?.question.thread ?? workflowRunLatestThread(detail.data?.steps),
     openInPlace,
   };
   // Nothing here shows a thread's right panel: a link opened in a thread's browser shows that
-  // thread's page, and a link to an item the pane shows opens it beside the run, from an agent's
-  // transcript too.
+  // browser beside the run, and a link to an item the pane shows opens it there too, from an
+  // agent's transcript as well.
   const withLinks = (node: ReactNode) => (
     <OffscreenThreadPanelContext value={offscreenPanel}>
       <WorkflowLinksContext value={linksHost}>{node}</WorkflowLinksContext>
@@ -2155,11 +2184,19 @@ function LinkedViewer({
 }) {
   const gt = useGT();
   const openReferencePage = useOpenReferencePage(environmentId);
+  const openThreadPage = useOpenThreadPage();
   const workflowLinks = useWorkflowLinks(environmentId);
   // A subject read from the run list says nothing of its state; the panel only shows one it has.
   const full: WorkflowRunReference | null =
     reference === null ? null : { state: null, steps: [], origin: "step", ...reference };
   const openPage = full === null ? null : openReferencePage(full);
+  const browserThreadRef =
+    isWorkflowBrowserTab(tab) && runProblem === null
+      ? scopeThreadRef(
+          tab.env === undefined ? environmentId : EnvironmentId.make(tab.env),
+          ThreadId.make(tab.browser),
+        )
+      : null;
   return (
     <div ref={boxRef} className="absolute inset-0 isolate z-20 flex flex-col bg-background">
       <div className="flex h-9 shrink-0 items-center gap-1 border-b px-2">
@@ -2175,6 +2212,16 @@ function LinkedViewer({
             variant="ghost"
             aria-label={gt`Open on its own page`}
             onClick={openPage}
+          >
+            <Maximize2Icon />
+          </Button>
+        )}
+        {browserThreadRef === null ? null : (
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            aria-label={gt`Open in the agent's thread`}
+            onClick={() => openThreadPage(browserThreadRef)}
           >
             <Maximize2Icon />
           </Button>
@@ -2203,9 +2250,18 @@ function LinkedViewer({
         role="region"
         tabIndex={-1}
         aria-label={gt`Linked item`}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
+        // A web page scrolls itself; scrolling the box around it would move it off its slot.
+        className={cn(
+          "flex min-h-0 flex-1 flex-col outline-none",
+          browserThreadRef === null && "overflow-y-auto",
+        )}
       >
-        {"thread" in tab && runProblem === null ? (
+        {browserThreadRef !== null ? (
+          <WorkflowBrowserPane
+            key={`${browserThreadRef.environmentId}:${browserThreadRef.threadId}`}
+            threadRef={browserThreadRef}
+          />
+        ) : "thread" in tab && runProblem === null ? (
           <WorkflowThreadPane
             key={tab.thread}
             viaEnvironmentId={environmentId}

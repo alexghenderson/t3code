@@ -23203,5 +23203,7 @@
   "2d465f8d154e02e1": "Reprendre l’exécution",
   "130564797724f450": "Arrêter l’exécution",
   "e82d8349bc68f3a9": "Copier l’ID d’exécution",
-  "a9bf9a36b20fcd22": "Copier le nom du workflow"
+  "a9bf9a36b20fcd22": "Copier le nom du workflow",
+  "773dc49381108728": "Ouvrir dans le fil de l'agent",
+  "6190e2e095f03b12": "Onglets du navigateur"
 }

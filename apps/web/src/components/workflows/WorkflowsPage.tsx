@@ -32,8 +32,11 @@ import { WorkflowsEmpty } from "./WorkflowsEmpty";
 import { WorkflowInbox } from "./WorkflowInbox";
 import {
   activeWorkflowPaneTab,
+  openWorkflowPaneTab,
   toggleWorkflowPaneTab,
+  workflowBrowserTab,
   type WorkflowPaneState,
+  type WorkflowPaneTab,
 } from "./workflowPane.logic";
 
 const COPY_PATH = "copy-path";
@@ -184,12 +187,20 @@ export function WorkflowsPage() {
         ? { pane: search.pane }
         : { pane: search.pane, tab: search.tab };
   const shownTab = activeWorkflowPaneTab(pane);
-  const togglePane = (runId: string, tab: Parameters<typeof toggleWorkflowPaneTab>[1]) =>
+  const togglePane = (runId: string, tab: WorkflowPaneTab) =>
     select({
       ...env,
       ...stay,
       run: runId,
       ...toggleWorkflowPaneTab(runId === search.run ? pane : {}, tab),
+    });
+  // Something to show, not a pressed control: it opens, and never closes what shows.
+  const openPane = (runId: string, tab: WorkflowPaneTab) =>
+    select({
+      ...env,
+      ...stay,
+      run: runId,
+      ...openWorkflowPaneTab(runId === search.run ? pane : {}, tab),
     });
   const openReference = (runId: string, reference: WorkflowRunSubject) => {
     // A thread opens as an agent's does, as its transcript.
@@ -397,6 +408,9 @@ export function WorkflowsPage() {
                   thread: thread.threadId,
                   ...(thread.environmentId === null ? {} : { env: thread.environmentId }),
                 })
+              }
+              onOpenBrowser={(runId, thread) =>
+                openPane(runId, workflowBrowserTab(thread, environmentId))
               }
               onOpenDefinitions={() => openDefinitions(null)}
               solo={solo}

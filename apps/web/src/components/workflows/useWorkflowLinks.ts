@@ -34,7 +34,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { WorkflowThreadTarget } from "./WorkflowRunFeed";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
 
-/** Where a run's links open: its items beside it, and web pages beside the agent's thread. */
+/** Where a run's links open: its items beside it, and web pages in the agent thread's browser. */
 export interface WorkflowLinksHost {
   /** The thread a link opens beside when it names none: the latest agent's, or the asker's. */
   readonly runThread: WorkflowThreadTarget | null;
@@ -46,8 +46,8 @@ export const WorkflowLinksContext = createContext<WorkflowLinksHost | null>(null
 
 /**
  * How links in a run open. A plain click shows an item the pane can show beside the run, else
- * follows the "Open links in" setting; web pages open in the integrated browser beside `thread`,
- * or the run's latest agent thread, and that thread's page then shows them.
+ * follows the "Open links in" setting; web pages open in the integrated browser of `thread`, or
+ * the run's latest agent thread, which then shows beside the run.
  */
 export function useWorkflowLinks(
   environmentId: EnvironmentId,
@@ -101,7 +101,7 @@ export function useWorkflowLinks(
     const result = await openUrlInPreview({ threadRef: browserThreadRef, url: href, openPreview });
     if (result._tag === "Success") {
       recordVisitForThread(browserThreadRef, href);
-      offscreen?.showThreadPage(browserThreadRef);
+      offscreen?.showBrowser(browserThreadRef);
       return;
     }
     if (isAtomCommandInterrupted(result)) return;

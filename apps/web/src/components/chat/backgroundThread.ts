@@ -12,8 +12,10 @@ export const HiddenThreadContext = createContext(false);
 
 /** Where a thread's links open when its right panel is not on screen. */
 export interface OffscreenThreadPanel {
-  /** Shows the thread's own page once a link has opened in its panel, out of sight otherwise. */
+  /** Shows the thread's own page once another item has opened in its panel, out of sight otherwise. */
   readonly showThreadPage: (threadRef: ScopedThreadRef) => void;
+  /** Shows the thread's integrated browser beside the host once a link has opened in it. */
+  readonly showBrowser: (threadRef: ScopedThreadRef) => void;
   /** Takes a plain click on an item the host shows itself, such as a pull request; true when taken. */
   readonly openInPlace: (href: string, opener: HTMLElement | null) => boolean;
 }

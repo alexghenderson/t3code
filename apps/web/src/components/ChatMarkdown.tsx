@@ -683,7 +683,7 @@ function useChatMarkdownState(
   const browserThreadRef = threadRef ?? linkHost?.browserThreadRef ?? undefined;
   const canBrowse = threadRef === undefined ? browserThreadRef !== undefined : canOperatePreview;
   const offscreenPanel = use(OffscreenThreadPanelContext);
-  const showOffscreenPanel = offscreenPanel?.showThreadPage;
+  const showOffscreenBrowser = offscreenPanel?.showBrowser;
   // A transcript beside a workflow run has no panel on screen; the run's pane shows what it can.
   const openLinkInPlace = linkHost?.openInPlace ?? offscreenPanel?.openInPlace;
   const isClientHost = useAtomValue(clientHostEnvironmentAtom(environmentId));
@@ -891,7 +891,7 @@ function useChatMarkdownState(
     return openUrlInPreview({ threadRef: browserThreadRef, url, openPreview }).then((result) => {
       if (result._tag === "Success") {
         recordVisitForThread(browserThreadRef, url);
-        showOffscreenPanel?.(browserThreadRef);
+        showOffscreenBrowser?.(browserThreadRef);
       } else if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         if (isBrowserSettingsReadError(error)) {
@@ -928,7 +928,7 @@ function useChatMarkdownState(
       createAssetUrl,
       openPreview,
     }).then((result) => {
-      if (result._tag === "Success") showOffscreenPanel?.(threadRef);
+      if (result._tag === "Success") showOffscreenBrowser?.(threadRef);
       return result;
     });
   };

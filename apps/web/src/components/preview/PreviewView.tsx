@@ -132,6 +132,10 @@ interface Props {
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
   ) => void;
+  /** False where the thread's panel and mini player are not on screen to take the tab. */
+  pictureInPicture?: boolean;
+  /** False where the thread's composer, which a picked element lands in, is not on screen. */
+  pickElement?: boolean;
 }
 
 function previewProfileName(
@@ -194,6 +198,8 @@ export function PreviewView({
   configuredUrls,
   visible,
   onSendAnnotation,
+  pictureInPicture = true,
+  pickElement = true,
 }: Props) {
   const gt = useGT();
   const messages = useMessages();
@@ -996,12 +1002,16 @@ export function PreviewView({
         captureDisabled={!desktopOverlay || isUnreachable}
         recording={recordingRuntimeTabId !== null}
         onPictureInPicture={
-          tabId && (isServerTab || previewBridge) ? handlePictureInPicture : undefined
+          pictureInPicture && tabId && (isServerTab || previewBridge)
+            ? handlePictureInPicture
+            : undefined
         }
         pictureInPictureDisabled={
           isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents)
         }
-        onPickElement={previewBridge && tabId && !isServerTab ? handlePickElement : undefined}
+        onPickElement={
+          pickElement && previewBridge && tabId && !isServerTab ? handlePickElement : undefined
+        }
         pickActive={pickActive}
         pickDisabled={!tabId || isUnreachable}
         pickDisabledReason={
