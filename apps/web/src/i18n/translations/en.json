@@ -22808,5 +22808,8 @@
   "e82d8349bc68f3a9": "Copy run ID",
   "a9bf9a36b20fcd22": "Copy workflow name",
   "773dc49381108728": "Open in the agent's thread",
-  "6190e2e095f03b12": "Browser tabs"
+  "6190e2e095f03b12": "Browser tabs",
+  "0f67cd4f5396d8ce": "Close panel",
+  "6a157d50b86caf15": "Resize panel",
+  "b7b276f7902f2c8e": "close the panel"
 }
