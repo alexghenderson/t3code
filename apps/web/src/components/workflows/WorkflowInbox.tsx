@@ -37,16 +37,27 @@ import {
   CircleDotIcon,
   ExternalLinkIcon,
   Maximize2Icon,
+  PanelRightCloseIcon,
   PanelsTopLeftIcon,
   WorkflowIcon,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { usePreviewPanelInlineSize } from "../../hooks/usePreviewPanelInlineSize";
+import { RESIZABLE_WIDTH_PROPERTY } from "../../hooks/useResizableWidth";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { observeResize } from "../../lib/observeResize";
 import { cn, isMacPlatform } from "../../lib/utils";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -63,6 +74,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Kbd } from "../ui/kbd";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { RightPanelResizeHandle } from "../preview/RightPanelResizeHandle";
 import { ScrollArea } from "../ui/scroll-area";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
@@ -70,7 +82,9 @@ import { Textarea } from "../ui/textarea";
 import {
   isWorkflowBrowserTab,
   sameWorkflowPaneTab,
+  WORKFLOW_PANE_SPLIT_MIN_WIDTH,
   workflowBrowserTab,
+  workflowPaneSplits,
   type WorkflowPaneTab,
 } from "./workflowPane.logic";
 import {
@@ -371,7 +385,7 @@ export function WorkflowInbox({
   const runFocusPending = useRef(false);
   const runOpenedFrom = useRef<HTMLElement | null>(null);
   const refocusUnderLinked = useRef<HTMLElement | null>(null);
-  const [focusLayer, setFocusLayer] = useState<"viewer" | "run" | null>(null);
+  const [focusLayer, setFocusLayer] = useState<"viewer" | "run" | "question" | null>(null);
   // What opened the linked item with a pointer, which focus returns to; null for the keyboard.
   const openedFrom = useRef<HTMLElement | null>(null);
   const [focusArea, setFocusArea] = useState<FocusArea>("list");
@@ -380,6 +394,19 @@ export function WorkflowInbox({
   // Picks made by the person, so an answer that lands later knows whether they moved on.
   const picks = useRef(0);
   const detailSection = useRef<HTMLElement | null>(null);
+  // Whether the detail is wide enough to show a linked item beside the question, not over it.
+  // Only crossing the width changes it, so a drag or a window resize renders nothing else.
+  const [splitRoom, setSplitRoom] = useState(false);
+  const attachDetailSection = (element: HTMLElement) => {
+    detailSection.current = element;
+    const measure = () => setSplitRoom(element.clientWidth >= WORKFLOW_PANE_SPLIT_MIN_WIDTH);
+    measure();
+    const stopObserving = observeResize(element, measure);
+    return () => {
+      stopObserving();
+      detailSection.current = null;
+    };
+  };
 
   // A run the address comes to name, as from a link, shows as itself, whatever the list holds:
   // a run another invoked, or one this scope does not list. Picking a row leaves it.
@@ -511,6 +538,9 @@ export function WorkflowInbox({
   // The run shows as the detail of a row that asks nothing, or in place of the question.
   const runLayer = runOpen && ask !== null;
   const runShown = selected !== null && (ask === null || runOpen);
+  // A browser, pull request or issue opens beside the question or run where there is room;
+  // elsewhere, and with nothing beside it to read, it covers the question as a transcript does.
+  const split = splitRoom && workflowPaneSplits(shownTab) && selected !== null && !namedMissing;
   const runNode = selected === null ? undefined : nodeById.get(selected.runId);
   const detailRunId = ask?.question.runId ?? selected?.runId ?? null;
   const detail = useEnvironmentQuery(
@@ -677,9 +707,12 @@ export function WorkflowInbox({
     }
     onCloseRunDetail();
   };
-  /** Esc in a layer: the linked item, then the run over the question, then back to the list. */
+  /**
+   * Esc in a layer: the linked item, then the run over the question, then back to the list. A
+   * linked item beside the run closes first from either side, as it does over it.
+   */
   const closeLayerOf = (target: EventTarget | null) => {
-    if (target instanceof Node && viewerBox.current?.contains(target)) closeLinked();
+    if (split || (target instanceof Node && viewerBox.current?.contains(target))) closeLinked();
     else if (runLayer) closeRun();
     else backToList();
   };
@@ -974,10 +1007,17 @@ export function WorkflowInbox({
           backToList();
         }
         return;
+      // Beside an open linked item, the question's controls close it, as the list's Esc does.
       case "control":
         if (escape) {
           event.preventDefault();
-          backToList();
+          if (
+            split &&
+            event.target instanceof Node &&
+            detailSection.current?.contains(event.target)
+          ) {
+            closeLinked();
+          } else backToList();
         } else if (!arm(true)) navigate();
         return;
       // Reading the run or linked item: arrows and Page keys scroll it; J and K still move on.
@@ -1060,7 +1100,9 @@ export function WorkflowInbox({
         ? "viewer"
         : focused === runScroll.current || runBox.current?.contains(focused)
           ? "run"
-          : null,
+          : detailSection.current?.contains(focused)
+            ? "question"
+            : null,
     );
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to document keys and focus for the list's shortcuts and their hints
@@ -1180,6 +1222,7 @@ export function WorkflowInbox({
         boxRef={viewerBox}
         scrollRef={attachViewerScroll}
         backTo={runShown ? "run" : "question"}
+        split={split}
         onBack={closeLinked}
       />
     );
@@ -1491,7 +1534,7 @@ export function WorkflowInbox({
           </footer>
         </section>
         <section
-          ref={detailSection}
+          ref={attachDetailSection}
           aria-label={allRuns ? gt`The picked run` : gt`The picked question`}
           className={cn("min-h-0 min-w-0 flex-1 flex-col", previewHidden ? "hidden" : "flex")}
         >
@@ -1513,26 +1556,32 @@ export function WorkflowInbox({
               />
             )
           ) : ask === null ? (
-            // A run that asks nothing: its run is the detail, under any linked item.
-            <div className="relative flex min-h-0 flex-1 flex-col">
-              <RunLayer boxRef={runBox} scrollRef={attachRunScroll} covered={shownTab !== null}>
-                {runNode === undefined
-                  ? loadingRun
-                  : runFeed(
-                      runNode,
-                      wide || solo ? null : (
-                        <Button
-                          size="compact"
-                          variant="ghost"
-                          className="-ms-2.5 mb-2"
-                          onClick={() => setReading(false)}
-                        >
-                          <ArrowLeftIcon aria-hidden />
-                          <T>Back to the list</T>
-                        </Button>
-                      ),
-                    )}
-              </RunLayer>
+            // A run that asks nothing: its run is the detail, under or beside any linked item.
+            <div className="relative flex min-h-0 flex-1">
+              <div className="relative min-w-0 flex-1">
+                <RunLayer
+                  boxRef={runBox}
+                  scrollRef={attachRunScroll}
+                  covered={shownTab !== null && !split}
+                >
+                  {runNode === undefined
+                    ? loadingRun
+                    : runFeed(
+                        runNode,
+                        wide || solo ? null : (
+                          <Button
+                            size="compact"
+                            variant="ghost"
+                            className="-ms-2.5 mb-2"
+                            onClick={() => setReading(false)}
+                          >
+                            <ArrowLeftIcon aria-hidden />
+                            <T>Back to the list</T>
+                          </Button>
+                        ),
+                      )}
+                </RunLayer>
+              </div>
               {viewer}
             </div>
           ) : (
@@ -1556,6 +1605,7 @@ export function WorkflowInbox({
               onOpenLink={openLink}
               keysHere={KEY_AREAS.has(focusArea)}
               viewer={viewer}
+              split={split}
               narrow={!wide && !solo}
               onBack={() => setReading(false)}
               onReason={(value) =>
@@ -1567,7 +1617,11 @@ export function WorkflowInbox({
               runOpen={runLayer}
               runDetail={
                 !runLayer ? null : (
-                  <RunLayer boxRef={runBox} scrollRef={attachRunScroll} covered={shownTab !== null}>
+                  <RunLayer
+                    boxRef={runBox}
+                    scrollRef={attachRunScroll}
+                    covered={shownTab !== null && !split}
+                  >
                     {runNode === undefined
                       ? loadingRun
                       : runFeed(
@@ -1590,7 +1644,16 @@ export function WorkflowInbox({
       {wide && !solo ? (
         <ShortcutLegend
           area={focusArea}
-          back={focusLayer === "viewer" && runShown ? "run" : runLayer ? "decision" : "list"}
+          back={
+            split
+              ? "panel"
+              : focusLayer === "viewer" && runShown
+                ? "run"
+                : runLayer
+                  ? "decision"
+                  : "list"
+          }
+          controlBack={split && focusLayer === "question" ? "panel" : "list"}
           deciding={deciding}
           hasLinks={(links?.inApp.length ?? 0) > 0}
         />
@@ -1777,6 +1840,7 @@ function InboxPreview({
   onOpenLink,
   keysHere,
   viewer,
+  split,
   narrow,
   onBack,
   onReason,
@@ -1806,6 +1870,8 @@ function InboxPreview({
   readonly keysHere: boolean;
   /** The linked item's own view, shown over the question; the decision below stays. */
   readonly viewer: ReactNode;
+  /** The linked item shows beside the question, which stays readable, instead of over it. */
+  readonly split: boolean;
   readonly narrow: boolean;
   readonly onBack: () => void;
   readonly onReason: (value: string) => void;
@@ -1904,30 +1970,33 @@ function InboxPreview({
           </Button>
         </div>
       </header>
-      {/* The linked item covers the question rather than replacing it, so the question keeps
-          its scroll and nothing around it moves when the item opens or closes. */}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <ScrollArea
-          className="min-h-0 flex-1"
-          focusRing={false}
-          inert={viewer !== null || runDetail !== null}
-        >
-          <div className="max-w-[72ch] px-4 py-3">
-            <h3 className="text-sm font-medium">{view.title}</h3>
-            {view.body ? (
-              <ChatMarkdown
-                text={view.body}
-                cwd={undefined}
-                environmentId={environmentId}
-                linkHost={workflowLinks.markdown}
-                extensions={workflowLinks.extensions}
-                className="mt-1.5 text-sm"
-              />
-            ) : null}
-            <Evidence steps={steps} />
-          </div>
-        </ScrollArea>
-        {runDetail}
+      {/* The linked item covers the question, or sits beside it, rather than replacing it, so
+          the question keeps its scroll and nothing around it moves when the item opens or closes.
+          Covering or beside, it is the same element, so a browser in it is never remounted. */}
+      <div className="relative flex min-h-0 flex-1">
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <ScrollArea
+            className="min-h-0 flex-1"
+            focusRing={false}
+            inert={(viewer !== null && !split) || runDetail !== null}
+          >
+            <div className="max-w-[72ch] px-4 py-3">
+              <h3 className="text-sm font-medium">{view.title}</h3>
+              {view.body ? (
+                <ChatMarkdown
+                  text={view.body}
+                  cwd={undefined}
+                  environmentId={environmentId}
+                  linkHost={workflowLinks.markdown}
+                  extensions={workflowLinks.extensions}
+                  className="mt-1.5 text-sm"
+                />
+              ) : null}
+              <Evidence steps={steps} />
+            </div>
+          </ScrollArea>
+          {runDetail}
+        </div>
         {viewer}
       </div>
       <div className="shrink-0 border-t bg-card px-4 py-3">
@@ -2158,9 +2227,13 @@ function RunLayer({
   );
 }
 
+const WORKFLOW_PANE_WIDTH_STORAGE_KEY = "t3code:workflow-pane-width";
+// About 55% of the narrowest split; a wider one gives the question the rest.
+const WORKFLOW_PANE_DEFAULT_WIDTH = 600;
+
 /**
  * A linked item in the Issues, Pull requests or chat view's own panel, over the question it
- * belongs to, with the way back above it.
+ * belongs to with the way back above it, or beside it, resizable like a thread's right panel.
  */
 function LinkedViewer({
   environmentId,
@@ -2171,12 +2244,15 @@ function LinkedViewer({
   boxRef,
   scrollRef,
   backTo,
+  split,
   onBack,
 }: {
   readonly environmentId: EnvironmentId;
   readonly tab: WorkflowPaneTab;
   /** What lies under the item, which Back returns to. */
   readonly backTo: "run" | "question";
+  /** Shown beside what it belongs to, which stays in view, instead of over it. */
+  readonly split: boolean;
   /** Null until the run's references load, or when the run has no such item. */
   readonly reference: WorkflowRunSubject | null;
   /** Why the item cannot show, once known: no run named, the run not loading, or no such item. */
@@ -2192,6 +2268,20 @@ function LinkedViewer({
   const openReferencePage = useOpenReferencePage(environmentId);
   const openThreadPage = useOpenThreadPage();
   const workflowLinks = useWorkflowLinks(environmentId);
+  // The width is kept, and capped to leave the question room, as a thread's right panel's is.
+  const { width, handlers, observeRow } = usePreviewPanelInlineSize({
+    enabled: split,
+    widthStorageKey: WORKFLOW_PANE_WIDTH_STORAGE_KEY,
+    defaultWidth: WORKFLOW_PANE_DEFAULT_WIDTH,
+  });
+  const attachBox = (box: HTMLDivElement) => {
+    boxRef.current = box;
+    const stopObservingRow = observeRow(box);
+    return () => {
+      stopObservingRow();
+      boxRef.current = null;
+    };
+  };
   // A subject read from the run list says nothing of its state; the panel only shows one it has.
   const full: WorkflowRunReference | null =
     reference === null ? null : { state: null, steps: [], origin: "step", ...reference };
@@ -2204,11 +2294,36 @@ function LinkedViewer({
         )
       : null;
   return (
-    <div ref={boxRef} className="absolute inset-0 isolate z-20 flex flex-col bg-background">
+    // One element either way, only restyled, so a browser in it keeps its place as it switches.
+    <div
+      ref={attachBox}
+      className={cn(
+        "isolate flex flex-col bg-background",
+        split ? "relative shrink-0 border-l" : "absolute inset-0 z-20",
+      )}
+      style={
+        split
+          ? ({
+              [RESIZABLE_WIDTH_PROPERTY]: `${width}px`,
+              width: `var(${RESIZABLE_WIDTH_PROPERTY})`,
+            } as CSSProperties)
+          : undefined
+      }
+    >
+      {split ? <RightPanelResizeHandle handlers={handlers} label={gt`Resize panel`} /> : null}
       <div className="flex h-9 shrink-0 items-center gap-1 border-b px-2">
         <Button size="compact" variant="ghost" onClick={onBack}>
-          <ArrowLeftIcon aria-hidden />
-          {backTo === "run" ? <T>Back to run</T> : <T>Back to question</T>}
+          {split ? (
+            <>
+              <PanelRightCloseIcon aria-hidden />
+              <T>Close panel</T>
+            </>
+          ) : (
+            <>
+              <ArrowLeftIcon aria-hidden />
+              {backTo === "run" ? <T>Back to run</T> : <T>Back to question</T>}
+            </>
+          )}
           <Kbd>Esc</Kbd>
         </Button>
         <span className="flex-1" />
@@ -2386,18 +2501,24 @@ function Hint({
 function ShortcutLegend({
   area,
   back,
+  controlBack,
   deciding,
   hasLinks,
 }: {
   readonly area: FocusArea;
-  /** What Esc in a layer goes back to. */
-  readonly back: "decision" | "run" | "list";
+  /** What Esc in a layer goes back to, or closes. */
+  readonly back: "decision" | "run" | "list" | "panel";
+  /** What Esc on a control does: a question's beside a linked item closes that item. */
+  readonly controlBack: "list" | "panel";
   /** The picked row has a question open, which the list's keys decide. */
   readonly deciding: boolean;
   readonly hasLinks: boolean;
 }) {
+  const closePanelHint = <T>close the panel</T>;
   const backHint =
-    back === "decision" ? (
+    back === "panel" ? (
+      closePanelHint
+    ) : back === "decision" ? (
       <T>back to the decision</T>
     ) : back === "run" ? (
       <T>back to the run</T>
@@ -2450,7 +2571,7 @@ function ShortcutLegend({
                 <T>press</T>
               </Hint>
               <Hint keys={["Esc"]}>
-                <T>back to the list</T>
+                {controlBack === "panel" ? closePanelHint : <T>back to the list</T>}
               </Hint>
             </>
           ) : null}

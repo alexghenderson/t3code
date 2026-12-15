@@ -7,6 +7,7 @@ import {
   readWorkflowPane,
   toggleWorkflowPaneTab,
   workflowBrowserTab,
+  workflowPaneSplits,
   type WorkflowPaneState,
 } from "./workflowPane.logic";
 
@@ -81,5 +82,17 @@ describe("a thread's browser beside a run", () => {
     expect(
       workflowBrowserTab({ threadId: "workflow:ab", environmentId: "env-2" }, "env-1"),
     ).toEqual(linkedBrowser);
+  });
+});
+
+describe("what opens beside the question", () => {
+  it("splits for a browser, pull request or issue, and leaves a transcript over it", () => {
+    expect(workflowPaneSplits({ browser: "workflow:ab" })).toBe(true);
+    expect(workflowPaneSplits({ browser: "workflow:ab", env: "env-2" })).toBe(true);
+    expect(workflowPaneSplits(pullRequest)).toBe(true);
+    expect(workflowPaneSplits(issue)).toBe(true);
+    expect(workflowPaneSplits(transcript)).toBe(false);
+    expect(workflowPaneSplits({ thread: "workflow:ab" })).toBe(false);
+    expect(workflowPaneSplits(null)).toBe(false);
   });
 });

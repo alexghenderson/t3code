@@ -55,6 +55,17 @@ export const isWorkflowBrowserTab = (
 ): tab is Extract<WorkflowPaneTab, { readonly browser: string }> =>
   tab !== null && "browser" in tab;
 
+/** The narrowest column a split leaves useful: a question and a panel of their own minimum widths. */
+export const WORKFLOW_PANE_SPLIT_MIN_WIDTH = 800;
+
+/**
+ * Whether `tab` opens beside the question or run rather than over it, given room: a browser,
+ * pull request or issue is read alongside what it belongs to. An agent's transcript is its own
+ * reading, so it stays over the question.
+ */
+export const workflowPaneSplits = (tab: WorkflowPaneTab | null): boolean =>
+  tab !== null && !("thread" in tab);
+
 export const sameWorkflowPaneTab = (left: WorkflowPaneTab, right: WorkflowPaneTab) =>
   "thread" in left
     ? "thread" in right && left.thread === right.thread && left.env === right.env
