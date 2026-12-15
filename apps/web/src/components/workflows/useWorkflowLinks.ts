@@ -51,7 +51,7 @@ export interface WorkflowLinksHost {
 export const WorkflowLinksContext = createContext<WorkflowLinksHost | null>(null);
 
 /** A run's Markdown: links to images, such as an agent's screenshots, show the image. */
-export const WORKFLOW_MARKDOWN: MarkdownExtensions = { imageLinks: true };
+const WORKFLOW_MARKDOWN: MarkdownExtensions = { imageLinks: true };
 
 /**
  * How links in a run open. A plain click shows an item the pane can show beside the run, else
@@ -63,6 +63,8 @@ export function useWorkflowLinks(
   thread?: WorkflowThreadTarget | null,
 ): {
   readonly markdown: ChatMarkdownLinkHost;
+  /** The run's Markdown extensions: one shared value, or none where its images can't load. */
+  readonly extensions: MarkdownExtensions | undefined;
   readonly anchor: (
     href: string,
     options?: { readonly inPlace?: boolean },
@@ -198,12 +200,11 @@ export function useWorkflowLinks(
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => openContextMenuFromKeyboard(event),
   });
 
+  const mediaThreadRef = direct && canReadFiles ? threadRef : null;
   return {
-    markdown: {
-      openInPlace: host?.openInPlace,
-      browserThreadRef,
-      mediaThreadRef: direct && canReadFiles ? threadRef : null,
-    },
+    markdown: { openInPlace: host?.openInPlace, browserThreadRef, mediaThreadRef },
+    // Only where the agent's files can load: else a link to one stays a link, not a broken image.
+    extensions: mediaThreadRef ? WORKFLOW_MARKDOWN : undefined,
     anchor,
   };
 }

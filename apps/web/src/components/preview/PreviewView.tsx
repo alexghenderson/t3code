@@ -136,6 +136,11 @@ interface Props {
   pictureInPicture?: boolean;
   /** False where the thread's composer, which a picked element lands in, is not on screen. */
   pickElement?: boolean;
+  /**
+   * False where the thread's composer, which a capture attaches to, is not on screen: the saved
+   * capture's notice then shows wherever the reader is, without Attach to chat.
+   */
+  attachCaptures?: boolean;
 }
 
 function previewProfileName(
@@ -200,6 +205,7 @@ export function PreviewView({
   onSendAnnotation,
   pictureInPicture = true,
   pickElement = true,
+  attachCaptures = true,
 }: Props) {
   const gt = useGT();
   const messages = useMessages();
@@ -639,13 +645,18 @@ export function PreviewView({
         type: status.type,
         title: status.title,
         description: status.description,
-        actionProps: {
-          children: gt`Attach to chat`,
-          disabled: attaching,
-          onClick: attachToChat,
-        },
+        ...(attachCaptures
+          ? {
+              actionProps: {
+                children: gt`Attach to chat`,
+                disabled: attaching,
+                onClick: attachToChat,
+              },
+            }
+          : {}),
         data: {
-          threadRef: captureThreadRef,
+          // Scoped to the thread whose composer it attaches to; else shown where the reader is.
+          threadRef: attachCaptures ? captureThreadRef : null,
           additionalActions: [
             {
               id: "copy-path",

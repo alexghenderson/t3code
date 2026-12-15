@@ -81,7 +81,7 @@ import {
 import WorkflowBrowserPane from "./WorkflowBrowserPane";
 import WorkflowThreadPane, { useOpenThreadPage } from "./WorkflowThreadPane";
 import { WorkflowRunCopyMenu } from "./WorkflowRunCopyMenu";
-import { useWorkflowLinks, WORKFLOW_MARKDOWN, WorkflowLinksContext } from "./useWorkflowLinks";
+import { useWorkflowLinks, WorkflowLinksContext } from "./useWorkflowLinks";
 import {
   RelativeLabel,
   WorkflowChip,
@@ -809,8 +809,10 @@ export function WorkflowInbox({
   const showThreadPage = useStableCallback((threadRef: ScopedThreadRef) =>
     openThreadPage(threadRef),
   );
-  /** A link opened in a thread's browser: that browser, beside the run. */
-  const showBrowser = useStableCallback((threadRef: ScopedThreadRef) => {
+  /** A link opened in a thread's browser: that browser, beside the run it was clicked in. */
+  const showBrowserFor = useStableCallback((runId: string | null, threadRef: ScopedThreadRef) => {
+    // The link opens while J or K may move to another run, which it must not open beside.
+    if ((selected?.runId ?? null) !== runId) return;
     if (selected === null) return openThreadPage(threadRef);
     // A side chat's links open in its parent's browser, which is the one to show.
     const host = rightPanelHostRef(threadRef);
@@ -825,6 +827,9 @@ export function WorkflowInbox({
     }
     focusViewer();
   });
+  // Bound to the run this render shows: a link calls the one from when it was clicked.
+  const clickedRunId = selected?.runId ?? null;
+  const showBrowser = (threadRef: ScopedThreadRef) => showBrowserFor(clickedRunId, threadRef);
   const offscreenPanel = { showThreadPage, showBrowser, openInPlace };
   const linksHost = {
     runThread: ask?.question.thread ?? workflowRunLatestThread(detail.data?.steps),
@@ -1915,7 +1920,7 @@ function InboxPreview({
                 cwd={undefined}
                 environmentId={environmentId}
                 linkHost={workflowLinks.markdown}
-                extensions={WORKFLOW_MARKDOWN}
+                extensions={workflowLinks.extensions}
                 className="mt-1.5 text-sm"
               />
             ) : null}

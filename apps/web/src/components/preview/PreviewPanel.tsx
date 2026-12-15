@@ -24,6 +24,7 @@ interface Props {
   ) => void;
   pictureInPicture?: boolean;
   pickElement?: boolean;
+  attachCaptures?: boolean;
 }
 
 export function PreviewPanel({
@@ -35,6 +36,7 @@ export function PreviewPanel({
   onSendAnnotation,
   pictureInPicture,
   pickElement,
+  attachCaptures,
 }: Props) {
   const available = usePreviewAvailable(threadRef.environmentId);
   const gt = useGT();
@@ -63,6 +65,7 @@ export function PreviewPanel({
         {...(onSendAnnotation ? { onSendAnnotation } : {})}
         {...(pictureInPicture === undefined ? {} : { pictureInPicture })}
         {...(pickElement === undefined ? {} : { pickElement })}
+        {...(attachCaptures === undefined ? {} : { attachCaptures })}
       />
     </PreviewPanelShell>
   );

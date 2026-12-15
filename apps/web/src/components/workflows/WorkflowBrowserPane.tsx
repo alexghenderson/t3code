@@ -44,6 +44,7 @@ export default function WorkflowBrowserPane({
     tabs.some((session) => session.tabId === selected.resourceId)
       ? selected.resourceId
       : null;
+  // The switcher and the browser show this one tab, so they can't disagree.
   const shownTabId = pickedTabId ?? previewState.activeTabId;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -69,10 +70,11 @@ export default function WorkflowBrowserPane({
         <PreviewPanel
           mode="embedded"
           threadRef={threadRef}
-          tabId={pickedTabId}
+          tabId={shownTabId}
           visible
           pictureInPicture={false}
           pickElement={false}
+          attachCaptures={false}
         />
       </Suspense>
     </div>
