@@ -81,7 +81,7 @@ import {
 import WorkflowBrowserPane from "./WorkflowBrowserPane";
 import WorkflowThreadPane, { useOpenThreadPage } from "./WorkflowThreadPane";
 import { WorkflowRunCopyMenu } from "./WorkflowRunCopyMenu";
-import { useWorkflowLinks, WorkflowLinksContext } from "./useWorkflowLinks";
+import { useWorkflowLinks, WORKFLOW_MARKDOWN, WorkflowLinksContext } from "./useWorkflowLinks";
 import {
   RelativeLabel,
   WorkflowChip,
@@ -1915,6 +1915,7 @@ function InboxPreview({
                 cwd={undefined}
                 environmentId={environmentId}
                 linkHost={workflowLinks.markdown}
+                extensions={WORKFLOW_MARKDOWN}
                 className="mt-1.5 text-sm"
               />
             ) : null}

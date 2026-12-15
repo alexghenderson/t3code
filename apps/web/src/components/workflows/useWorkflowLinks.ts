@@ -4,7 +4,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { AuthPreviewOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthFilesystemReadScope,
+  AuthPreviewOperateScope,
+  EnvironmentId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { msg, useGT } from "gt-react";
 import { createContext, use, type KeyboardEvent, type MouseEvent } from "react";
 
@@ -23,6 +28,7 @@ import { useQuietThreadShell } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import type { MarkdownExtensions } from "../../markdown/wordsHast";
 import type { ChatMarkdownLinkHost } from "../ChatMarkdown";
 import { OffscreenThreadPanelContext } from "../chat/backgroundThread";
 import {
@@ -43,6 +49,9 @@ export interface WorkflowLinksHost {
 }
 
 export const WorkflowLinksContext = createContext<WorkflowLinksHost | null>(null);
+
+/** A run's Markdown: links to images, such as an agent's screenshots, show the image. */
+export const WORKFLOW_MARKDOWN: MarkdownExtensions = { imageLinks: true };
 
 /**
  * How links in a run open. A plain click shows an item the pane can show beside the run, else
@@ -75,6 +84,7 @@ export function useWorkflowLinks(
   // Only a thread this client opens on its own connection has a page to show the browser on.
   const direct = useWorkflowThreadOpen(environmentId, threadEnvironmentId).open === "direct";
   const canPreview = useEnvironmentScope(threadEnvironmentId, AuthPreviewOperateScope);
+  const canReadFiles = useEnvironmentScope(threadEnvironmentId, AuthFilesystemReadScope);
   const previewAvailable = usePreviewAvailable(threadEnvironmentId);
   const shell = useQuietThreadShell(direct ? threadRef : null);
   const browserThreadRef =
@@ -189,7 +199,11 @@ export function useWorkflowLinks(
   });
 
   return {
-    markdown: { openInPlace: host?.openInPlace, browserThreadRef },
+    markdown: {
+      openInPlace: host?.openInPlace,
+      browserThreadRef,
+      mediaThreadRef: direct && canReadFiles ? threadRef : null,
+    },
     anchor,
   };
 }

@@ -245,6 +245,40 @@ describe("wordsHast", () => {
     expect(html).toContain('src="https://forge.dev/api/attachments/1"');
   });
 
+  it("shows links to images, and absolute image paths alone in code, as the images", () => {
+    const imageLinks = { extensions: { imageLinks: true } };
+    for (const [source, expected] of [
+      ["[shot](/tmp/a.png)", '<p><img src="/tmp/a.png" alt="shot" data-standalone></p>'],
+      [
+        "<https://x.dev/a.webp>",
+        '<p><img src="https://x.dev/a.webp" alt="a.webp" data-standalone></p>',
+      ],
+      ["[x](/tmp/a.png#frag)", '<p><img src="/tmp/a.png#frag" alt="x" data-standalone></p>'],
+      ["`/tmp/a.jpg`", '<p><img src="/tmp/a.jpg" alt="a.jpg" data-standalone></p>'],
+      ["Saved to /tmp/a.png.", '<p dir="ltr">Saved to <img src="/tmp/a.png" alt="a.png">.</p>'],
+      // Not an image, not one this markdown can load, already an image, or code among words.
+      ["[doc](/tmp/a.pdf)", '<p dir="ltr"><a href="/tmp/a.pdf">doc</a></p>'],
+      ["[x](shots/a.png)", '<p dir="ltr"><a href="shots/a.png">x</a></p>'],
+      [
+        "[![i](/tmp/b.png)](/tmp/a.png)",
+        '<p><a href="/tmp/a.png"><img src="/tmp/b.png" alt="i" data-standalone></a></p>',
+      ],
+      [
+        "See `/tmp/a.jpg` here",
+        '<p dir="ltr">See <code data-inline-code="" dir="ltr">/tmp/a.jpg</code> here</p>',
+      ],
+    ] as const) {
+      expect(wordsHtml(source, imageLinks), source).toBe(expected);
+    }
+    // A Windows path loads as an image written with it does.
+    expect(wordsHtml("`C:\\shots\\a.gif`", imageLinks)).toBe(
+      wordsHtml("![a.gif](C:\\shots\\a.gif)"),
+    );
+    for (const source of ["[shot](/tmp/a.png)", "<https://x.dev/a.webp>", "`/tmp/a.jpg`"]) {
+      expect(wordsHtml(source)).not.toContain("<img");
+    }
+  });
+
   it("renders math as SVG, and keeps money as text", () => {
     const html = toHtml(
       wordsHast("Costs $34.58 and $15.00, and $x^2 \\text{ for } n$ is math.\n\n$$\na\n$$", {
