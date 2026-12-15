@@ -54,8 +54,8 @@ export interface MarkdownExtensions {
    */
   readonly footnotes?: "omit" | "omit-seeded" | "only";
   /**
-   * A link to an image, or an absolute image path in code alone on its line, shows the image, as
-   * agents name their screenshots that way more often than they embed them.
+   * A link to a local image, or an absolute image path in code alone on its line, shows the image,
+   * as agents name their screenshots that way more often than they embed them. Web links stay links.
    */
   readonly imageLinks?: boolean;
 }
@@ -882,10 +882,11 @@ function transform(node: Root | Element, walk: Walk, inLink: boolean, inCode: bo
   }
 }
 
-// An address an image can load from without a workspace to resolve it against: the web, or a
-// file by its absolute path (a Windows drive path is a file URL by now, as transform links it).
-const LOADABLE_IMAGE_ADDRESS = /^(?:https?:|\/\/|file:|\/)/i;
-const ABSOLUTE_IMAGE_PATH = /^(?:\/|file:|[A-Za-z]:[\\/])/i;
+// A local file by its absolute path, which an image loads from without a workspace to resolve it
+// against: a POSIX path, a file URL, or a Windows drive path (a link has made that a file URL).
+// A web address stays a link: a page about an image, such as a forge's file view, is no image,
+// and a remote image loads only when the reader asks for it.
+const LOCAL_IMAGE_ADDRESS = /^(?:\/(?!\/)|file:|[A-Za-z]:[\\/])/i;
 const isImagePath = (value: string) => mediaKindFromPath(value) === "image";
 
 function imageName(address: string): string {
@@ -907,8 +908,8 @@ const imageFor = (from: Element, src: string, alt: string): Element => ({
 });
 
 /**
- * MarkdownExtensions.imageLinks: a link of plain text to an image, and an absolute image path in
- * inline code that is all its paragraph or list item holds, become images. A link around an image,
+ * MarkdownExtensions.imageLinks: a link of plain text to a local image, and an absolute image path
+ * in inline code that is all its paragraph or list item holds, become images. A link around an image,
  * and code among other text, stay as they are.
  */
 function imageLinksToImages(node: Root | Element) {
@@ -923,7 +924,7 @@ function imageLinksToImages(node: Root | Element) {
       const { href } = child.properties;
       if (
         typeof href === "string" &&
-        LOADABLE_IMAGE_ADDRESS.test(href) &&
+        LOCAL_IMAGE_ADDRESS.test(href) &&
         isImagePath(href) &&
         child.children.every((item) => item.type === "text")
       ) {
@@ -936,7 +937,7 @@ function imageLinksToImages(node: Root | Element) {
     }
     if (child.tagName === "code") {
       const path = textOf(child).trim();
-      if (alone && ABSOLUTE_IMAGE_PATH.test(path) && isImagePath(path)) {
+      if (alone && LOCAL_IMAGE_ADDRESS.test(path) && isImagePath(path)) {
         children[index] = imageFor(child, windowsPath(path) ?? normalizeUri(path), imageName(path));
       }
       continue;

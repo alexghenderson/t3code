@@ -245,20 +245,37 @@ describe("wordsHast", () => {
     expect(html).toContain('src="https://forge.dev/api/attachments/1"');
   });
 
-  it("shows links to images, and absolute image paths alone in code, as the images", () => {
+  it("shows links to local images, and absolute image paths alone in code, as the images", () => {
     const imageLinks = { extensions: { imageLinks: true } };
     for (const [source, expected] of [
       ["[shot](/tmp/a.png)", '<p><img src="/tmp/a.png" alt="shot" data-standalone></p>'],
-      [
-        "<https://x.dev/a.webp>",
-        '<p><img src="https://x.dev/a.webp" alt="a.webp" data-standalone></p>',
-      ],
+      ["[x](file:///tmp/a.png)", '<p><img src="file:///tmp/a.png" alt="x" data-standalone></p>'],
       ["[x](/tmp/a.png#frag)", '<p><img src="/tmp/a.png#frag" alt="x" data-standalone></p>'],
+      ["[x](/tmp/a.png?x=1)", '<p><img src="/tmp/a.png?x=1" alt="x" data-standalone></p>'],
       ["`/tmp/a.jpg`", '<p><img src="/tmp/a.jpg" alt="a.jpg" data-standalone></p>'],
+      [
+        "- `/tmp/a.png`",
+        '<ul>\n<li><img src="/tmp/a.png" alt="a.png" data-standalone></li>\n</ul>',
+      ],
       ["Saved to /tmp/a.png.", '<p dir="ltr">Saved to <img src="/tmp/a.png" alt="a.png">.</p>'],
       // Not an image, not one this markdown can load, already an image, or code among words.
       ["[doc](/tmp/a.pdf)", '<p dir="ltr"><a href="/tmp/a.pdf">doc</a></p>'],
+      ["[x](/tmp/a.txt?y=.png)", '<p dir="ltr"><a href="/tmp/a.txt?y=.png">x</a></p>'],
       ["[x](shots/a.png)", '<p dir="ltr"><a href="shots/a.png">x</a></p>'],
+      // A web address may be a page about the image, and loads only when the reader asks.
+      [
+        "<https://x.dev/a.webp>",
+        '<p dir="ltr"><a href="https://x.dev/a.webp">https://x.dev/a.webp</a></p>',
+      ],
+      [
+        "[shot](https://github.com/o/r/blob/main/shot.png)",
+        '<p dir="ltr"><a href="https://github.com/o/r/blob/main/shot.png">shot</a></p>',
+      ],
+      ["[x](//cdn.dev/a.png)", '<p dir="ltr"><a href="//cdn.dev/a.png">x</a></p>'],
+      ["`//cdn.dev/a.png`", '<p><code data-inline-code="" dir="ltr">//cdn.dev/a.png</code></p>'],
+      // The sanitizer drops these addresses, and the link stays a link.
+      ["[x](javascript:alert(1)//a.png)", '<p dir="ltr"><a>x</a></p>'],
+      ["[x](data:image/png;base64,AAAA.png)", '<p dir="ltr"><a>x</a></p>'],
       [
         "[![i](/tmp/b.png)](/tmp/a.png)",
         '<p><a href="/tmp/a.png"><img src="/tmp/b.png" alt="i" data-standalone></a></p>',
@@ -274,7 +291,11 @@ describe("wordsHast", () => {
     expect(wordsHtml("`C:\\shots\\a.gif`", imageLinks)).toBe(
       wordsHtml("![a.gif](C:\\shots\\a.gif)"),
     );
-    for (const source of ["[shot](/tmp/a.png)", "<https://x.dev/a.webp>", "`/tmp/a.jpg`"]) {
+    // A Markdown image from the web still shows, as without the extension.
+    expect(wordsHtml("![x](https://x.dev/a.png)", imageLinks)).toBe(
+      wordsHtml("![x](https://x.dev/a.png)"),
+    );
+    for (const source of ["[shot](/tmp/a.png)", "`/tmp/a.jpg`"]) {
       expect(wordsHtml(source)).not.toContain("<img");
     }
   });
