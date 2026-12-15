@@ -13,6 +13,7 @@ import type { ReferenceAutolink } from "@t3tools/client-runtime/source-control-c
 import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-markdown";
 import { resolveChangeRequestMediaUrl } from "@t3tools/client-runtime/pull-request-references";
 import { expandIndentedCodeTabs } from "@t3tools/shared/markdownListIndentation";
+import { mediaKindFromPath } from "@t3tools/shared/mediaPreview";
 import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
 import { absoluteFilePathMatches } from "@t3tools/shared/markdownLinks";
 import {
@@ -52,6 +53,11 @@ export interface MarkdownExtensions {
    * - `"only"` keeps only the `<section data-footnotes>` element.
    */
   readonly footnotes?: "omit" | "omit-seeded" | "only";
+  /**
+   * A link to an image, or an absolute image path in code alone on its line, shows the image, as
+   * agents name their screenshots that way more often than they embed them.
+   */
+  readonly imageLinks?: boolean;
 }
 
 export interface WordsHastOptions {
@@ -876,6 +882,69 @@ function transform(node: Root | Element, walk: Walk, inLink: boolean, inCode: bo
   }
 }
 
+// An address an image can load from without a workspace to resolve it against: the web, or a
+// file by its absolute path (a Windows drive path is a file URL by now, as transform links it).
+const LOADABLE_IMAGE_ADDRESS = /^(?:https?:|\/\/|file:|\/)/i;
+const ABSOLUTE_IMAGE_PATH = /^(?:\/|file:|[A-Za-z]:[\\/])/i;
+const isImagePath = (value: string) => mediaKindFromPath(value) === "image";
+
+function imageName(address: string): string {
+  const path = address.split(/[?#]/, 1)[0] ?? "";
+  const name = path.split(/[\\/]/).at(-1) ?? "";
+  try {
+    return decodeURIComponent(name) || address;
+  } catch {
+    return name || address;
+  }
+}
+
+const imageFor = (from: Element, src: string, alt: string): Element => ({
+  type: "element",
+  tagName: "img",
+  properties: { src, alt },
+  children: [],
+  ...(from.position ? { position: from.position } : {}),
+});
+
+/**
+ * MarkdownExtensions.imageLinks: a link of plain text to an image, and an absolute image path in
+ * inline code that is all its paragraph or list item holds, become images. A link around an image,
+ * and code among other text, stay as they are.
+ */
+function imageLinksToImages(node: Root | Element) {
+  const children = node.children as ElementContent[];
+  const alone =
+    (isElement(node, "p") || isElement(node, "li")) &&
+    children.filter((child) => !(child.type === "text" && child.value.trim() === "")).length === 1;
+  for (let index = 0; index < children.length; index++) {
+    const child = children[index]!;
+    if (child.type !== "element" || child.tagName === "pre") continue;
+    if (child.tagName === "a") {
+      const { href } = child.properties;
+      if (
+        typeof href === "string" &&
+        LOADABLE_IMAGE_ADDRESS.test(href) &&
+        isImagePath(href) &&
+        child.children.every((item) => item.type === "text")
+      ) {
+        const label = textOf(child).trim();
+        // A label that is the address, or names the file, says no more than the file's name.
+        const alt = label === "" || label === href || isImagePath(label) ? imageName(href) : label;
+        children[index] = imageFor(child, href, alt);
+      }
+      continue;
+    }
+    if (child.tagName === "code") {
+      const path = textOf(child).trim();
+      if (alone && ABSOLUTE_IMAGE_PATH.test(path) && isImagePath(path)) {
+        children[index] = imageFor(child, windowsPath(path) ?? normalizeUri(path), imageName(path));
+      }
+      continue;
+    }
+    imageLinksToImages(child);
+  }
+}
+
 /**
  * remark-breaks puts a `<br>` before every soft line ending, and remarkBreakAroundImageLines
  * before those next to a Markdown image. Both keep the line ending after it.
@@ -1412,6 +1481,7 @@ export function wordsHast(text: string, options: WordsHastOptions): Root {
     breakHeadings: options.breaks && !hasRawHeading(source, renderOptions),
   };
   transform(tree, walk, false, false);
+  if (extensions.imageLinks) imageLinksToImages(tree);
   preserveImageSourceMeta(tree as never);
   normalizeLocalFileLinks(tree as never);
   const hast = sanitizeChatHast(tree);

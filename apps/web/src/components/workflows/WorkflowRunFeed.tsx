@@ -77,7 +77,7 @@ import { workflowDistinctReferences } from "./workflowInbox.logic";
 import type { WorkflowPaneTab } from "./workflowPane.logic";
 import { WorkflowReferenceChip } from "./WorkflowReferences";
 import { WorkflowRunCopyMenu } from "./WorkflowRunCopyMenu";
-import { useWorkflowLinks } from "./useWorkflowLinks";
+import { useWorkflowLinks, WORKFLOW_MARKDOWN } from "./useWorkflowLinks";
 import { reportWorkflowFailure, useWorkflowRunCommands } from "./useWorkflowRunCommands";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
 
@@ -1816,6 +1816,7 @@ function WorkflowAgentCard({
             cwd={undefined}
             environmentId={environmentId}
             linkHost={links.markdown}
+            extensions={WORKFLOW_MARKDOWN}
             className="text-sm"
           />
           {start !== null ? (
@@ -1999,6 +2000,7 @@ function WorkflowQuestionCard({
           cwd={undefined}
           environmentId={environmentId}
           linkHost={links.markdown}
+          extensions={WORKFLOW_MARKDOWN}
           className="mt-1 text-sm"
         />
       ) : null}

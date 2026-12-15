@@ -296,6 +296,8 @@ export interface ChatMarkdownLinkHost {
   readonly openInPlace?: ((href: string, opener: HTMLElement | null) => boolean) | undefined;
   /** The thread whose integrated browser web links open in, or null when none can. */
   readonly browserThreadRef: ScopedThreadRef | null;
+  /** The thread that loads the files its images and media name, or null when none can. */
+  readonly mediaThreadRef: ScopedThreadRef | null;
 }
 
 export interface ChatMarkdownContextReference {
@@ -630,9 +632,12 @@ function useChatMarkdownState(
   const diffThemeName = useDiffThemeName(resolvedTheme);
   const markdownRef = useRef<HTMLElement>(null);
   const mediaRequestId = useRef(0);
+  // Markdown outside a thread loads files through the thread its host names; that thread's panel
+  // is not on screen, so nothing opens in it.
+  const mediaThreadRef = threadRef ?? linkHost?.mediaThreadRef ?? undefined;
   const mediaScopeKey = [
-    threadRef?.environmentId,
-    threadRef?.threadId,
+    mediaThreadRef?.environmentId,
+    mediaThreadRef?.threadId,
     explicitEnvironmentId,
     cwd,
     imageBaseDir,
@@ -698,15 +703,18 @@ function useChatMarkdownState(
     clickedImage?: HTMLImageElement | null,
   ) => {
     const requestId = ++mediaRequestId.current;
+    const mediaEnvironmentId = mediaThreadRef?.environmentId ?? environmentId;
     void resolveMarkdownMediaPreview({
       source,
       resolvedFilePath,
       cwd,
-      threadRef,
+      threadRef: mediaThreadRef,
       // Read the connection on click; reconnect replaces it, and subscriptions would refresh every markdown
       // context.
       httpBaseUrl:
-        environmentId === null ? undefined : readPreparedConnection(environmentId)?.httpBaseUrl,
+        mediaEnvironmentId === null
+          ? undefined
+          : readPreparedConnection(mediaEnvironmentId)?.httpBaseUrl,
       createAssetUrl,
       onOpenFile: threadRef
         ? (path) => useRightPanelStore.getState().openFile(threadRef, path)
@@ -1125,7 +1133,7 @@ function useChatMarkdownState(
         }
         onOpenInPanel={(path) => openFileInPanel(fileLinkMeta, path)}
         onOpenMedia={
-          threadRef && canPreviewMedia
+          mediaThreadRef && canPreviewMedia
             ? () => openMarkdownMedia(mediaPath, fileLinkMeta.filePath)
             : undefined
         }
@@ -1164,6 +1172,7 @@ function useChatMarkdownState(
     expandMedia,
     fileLinkChip,
     browserThreadRef,
+    mediaThreadRef,
     openLinkInPlace,
     sourceControlMedia,
     sourceControlMediaRepository,
@@ -1804,6 +1813,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       sourceControlMediaRepository,
       imageBaseDir,
       threadRef,
+      mediaThreadRef,
       workspaceMutationId,
       renderContextReference,
       fileLinkChip,
@@ -1836,7 +1846,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         (filePath ?? classifiedSrc.split(/[?#]/, 1)[0] ?? "").split(/[\\/]/).at(-1) ||
         altText ||
         "Audio";
-      if (imageSource._tag !== "Direct" && !(filePath && threadRef)) {
+      if (imageSource._tag !== "Direct" && !(filePath && mediaThreadRef)) {
         return <ChatMarkdownImageFallback alt={altText} copyMarkdown={copyMarkdown} kind="audio" />;
       }
       return (
@@ -1844,15 +1854,17 @@ const CHAT_MARKDOWN_COMPONENTS = {
           key={classifiedSrc}
           name={name}
           copyMarkdown={copyMarkdown}
-          {...(filePath && threadRef
+          {...(filePath && mediaThreadRef
             ? {
-                environmentId: threadRef.environmentId,
+                environmentId: mediaThreadRef.environmentId,
                 resource: {
                   _tag: "media-file" as const,
-                  threadId: threadRef.threadId,
+                  threadId: mediaThreadRef.threadId,
                   path: filePath,
                 },
-                onOpen: () => useRightPanelStore.getState().openFile(threadRef, filePath),
+                ...(threadRef
+                  ? { onOpen: () => useRightPanelStore.getState().openFile(threadRef, filePath) }
+                  : {}),
               }
             : imageSource._tag === "Direct"
               ? { src: resolveProtocolRelativeMediaUrl(imageSource.uri) }
@@ -1959,13 +1971,13 @@ const CHAT_MARKDOWN_COMPONENTS = {
         />
       );
     }
-    if (imageSource._tag === "WorkspaceFile" && threadRef) {
+    if (imageSource._tag === "WorkspaceFile" && mediaThreadRef) {
       return (
         <ChatMarkdownAssetImage
-          environmentId={threadRef.environmentId}
+          environmentId={mediaThreadRef.environmentId}
           resource={{
             _tag: "media-file",
-            threadId: threadRef.threadId,
+            threadId: mediaThreadRef.threadId,
             path: imageSource.path,
             ...(imageSource.relative ? { hostOnly: true as const } : {}),
           }}
