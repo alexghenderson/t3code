@@ -223,6 +223,7 @@ describe("WorkflowInbox", () => {
         onOpenReference={vi.fn()}
         onCloseLinked={vi.fn()}
         onOpenThread={vi.fn()}
+        onOpenBrowser={vi.fn()}
         onOpenDefinitions={vi.fn()}
       />,
     );

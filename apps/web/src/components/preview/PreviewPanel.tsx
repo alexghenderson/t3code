@@ -22,6 +22,8 @@ interface Props {
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
   ) => void;
+  pictureInPicture?: boolean;
+  pickElement?: boolean;
 }
 
 export function PreviewPanel({
@@ -31,6 +33,8 @@ export function PreviewPanel({
   configuredUrls,
   visible,
   onSendAnnotation,
+  pictureInPicture,
+  pickElement,
 }: Props) {
   const available = usePreviewAvailable(threadRef.environmentId);
   const gt = useGT();
@@ -57,6 +61,8 @@ export function PreviewPanel({
         configuredUrls={configuredUrls}
         visible={visible}
         {...(onSendAnnotation ? { onSendAnnotation } : {})}
+        {...(pictureInPicture === undefined ? {} : { pictureInPicture })}
+        {...(pickElement === undefined ? {} : { pickElement })}
       />
     </PreviewPanelShell>
   );

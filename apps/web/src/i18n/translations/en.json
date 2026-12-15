@@ -22806,5 +22806,7 @@
   "2d465f8d154e02e1": "Resume run",
   "130564797724f450": "Stop run",
   "e82d8349bc68f3a9": "Copy run ID",
-  "a9bf9a36b20fcd22": "Copy workflow name"
+  "a9bf9a36b20fcd22": "Copy workflow name",
+  "773dc49381108728": "Open in the agent's thread",
+  "6190e2e095f03b12": "Browser tabs"
 }
