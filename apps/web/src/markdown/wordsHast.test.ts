@@ -245,7 +245,7 @@ describe("wordsHast", () => {
     expect(html).toContain('src="https://forge.dev/api/attachments/1"');
   });
 
-  it("shows links to local images, and absolute image paths alone in code, as the images", () => {
+  it("shows links to local images, and absolute image paths in code, as the images", () => {
     const imageLinks = { extensions: { imageLinks: true } };
     for (const [source, expected] of [
       ["[shot](/tmp/a.png)", '<p><img src="/tmp/a.png" alt="shot" data-standalone></p>'],
@@ -257,8 +257,27 @@ describe("wordsHast", () => {
         "- `/tmp/a.png`",
         '<ul>\n<li><img src="/tmp/a.png" alt="a.png" data-standalone></li>\n</ul>',
       ],
-      ["Saved to /tmp/a.png.", '<p dir="ltr">Saved to <img src="/tmp/a.png" alt="a.png">.</p>'],
-      // Not an image, not one this markdown can load, already an image, or code among words.
+      // At the end of the text, the image moves into a block after it, without the punctuation.
+      [
+        "Saved to /tmp/a.png.",
+        '<p dir="ltr">Saved to </p>\n<p><img src="/tmp/a.png" alt="a.png" data-standalone></p>',
+      ],
+      [
+        "**Before**: `/tmp/a.png`",
+        '<p dir="ltr"><strong>Before</strong>: </p>\n<p><img src="/tmp/a.png" alt="a.png" data-standalone></p>',
+      ],
+      // In the middle of a sentence, the link stays, and the image shows after the text.
+      [
+        "See [shot](/tmp/a.png) here",
+        '<p dir="ltr">See <a href="/tmp/a.png">shot</a> here</p>\n<p><img src="/tmp/a.png" alt="shot" data-standalone></p>',
+      ],
+      // Images that are all their paragraph holds stay where they are.
+      [
+        "[a](/tmp/a.png) [b](/tmp/b.png)",
+        '<p><img src="/tmp/a.png" alt="a"> <img src="/tmp/b.png" alt="b"></p>',
+      ],
+      ["`/tmp/a.png`.", '<p><img src="/tmp/a.png" alt="a.png" data-standalone></p>'],
+      // Not an image, not one this markdown can load, already an image, or code with more than a path.
       ["[doc](/tmp/a.pdf)", '<p dir="ltr"><a href="/tmp/a.pdf">doc</a></p>'],
       ["[x](/tmp/a.txt?y=.png)", '<p dir="ltr"><a href="/tmp/a.txt?y=.png">x</a></p>'],
       ["[x](shots/a.png)", '<p dir="ltr"><a href="shots/a.png">x</a></p>'],
@@ -280,10 +299,16 @@ describe("wordsHast", () => {
         "[![i](/tmp/b.png)](/tmp/a.png)",
         '<p><a href="/tmp/a.png"><img src="/tmp/b.png" alt="i" data-standalone></a></p>',
       ],
+      ["`cp /tmp/a.png /x`", '<p><code data-inline-code="" dir="ltr">cp /tmp/a.png /x</code></p>'],
       [
-        "See `/tmp/a.jpg` here",
-        '<p dir="ltr">See <code data-inline-code="" dir="ltr">/tmp/a.jpg</code> here</p>',
+        "`/usr/bin/open /tmp/a.png`",
+        '<p><code data-inline-code="" dir="ltr">/usr/bin/open /tmp/a.png</code></p>',
       ],
+      [
+        "`https://x.dev/a.png`",
+        '<p><code data-inline-code="" dir="ltr">https://x.dev/a.png</code></p>',
+      ],
+      ["```\n/tmp/a.png\n```", "<pre><code>/tmp/a.png\n</code></pre>"],
     ] as const) {
       expect(wordsHtml(source, imageLinks), source).toBe(expected);
     }
@@ -296,6 +321,43 @@ describe("wordsHast", () => {
       wordsHtml("![x](https://x.dev/a.png)"),
     );
     for (const source of ["[shot](/tmp/a.png)", "`/tmp/a.jpg`"]) {
+      expect(wordsHtml(source)).not.toContain("<img");
+    }
+  });
+
+  it("shows a screenshot path after a label below the label", () => {
+    const imageLinks = { extensions: { imageLinks: true } };
+    const before = "/Users/me/.t3/userdata/browser-artifacts/browser-screenshot-dev-b8373a62.png";
+    const after = "/Users/me/.t3/userdata/browser-artifacts/browser-screenshot-pr-68cd6ec8.png";
+    const list = [
+      "## Screenshots",
+      "",
+      `   - **Before (dev):** Dev: quote preview drawer 480px wide: \`${before}\``,
+      `   - **After (preview):** Preview: drawer 590px wide, ...: \`${after}\``,
+    ].join("\n");
+    const html = wordsHtml(list, imageLinks);
+    expect(html).toContain(
+      `<li><strong>Before (dev):</strong> Dev: quote preview drawer 480px wide: \n<p><img src="${before}" alt="browser-screenshot-dev-b8373a62.png" data-standalone></p></li>`,
+    );
+    expect(html).toContain(
+      `<li><strong>After (preview):</strong> Preview: drawer 590px wide, ...: \n<p><img src="${after}" alt="browser-screenshot-pr-68cd6ec8.png" data-standalone></p></li>`,
+    );
+    expect(html).not.toContain("<code");
+    // A nested list stays after the image.
+    expect(wordsHtml("- shot: `/tmp/a.png`\n  - note", imageLinks)).toBe(
+      '<ul dir="ltr">\n<li>shot: \n<p><img src="/tmp/a.png" alt="a.png" data-standalone></p>\n<ul>\n<li>note</li>\n</ul>\n</li>\n</ul>',
+    );
+    // Each path in a paragraph shows in a block after it, in order; one text follows stays too.
+    expect(wordsHtml("Before: `/tmp/a.png`, after: `/tmp/b.png`.", imageLinks)).toBe(
+      [
+        '<p dir="ltr">Before: <span class="has-[[data-slot=context-chip-label]]:whitespace-nowrap"><code data-inline-code="" dir="ltr">/tmp/a.png</code>,</span> after: </p>',
+        '<p><img src="/tmp/a.png" alt="a.png" data-standalone></p>',
+        '<p><img src="/tmp/b.png" alt="b.png" data-standalone></p>',
+      ].join("\n"),
+    );
+    // Without the extension, nothing changes.
+    for (const source of [list, "Saved to /tmp/a.png.", "See [shot](/tmp/a.png) here"]) {
+      expect(wordsHtml(source, imageLinks)).not.toBe(wordsHtml(source));
       expect(wordsHtml(source)).not.toContain("<img");
     }
   });
