@@ -54,8 +54,9 @@ export interface MarkdownExtensions {
    */
   readonly footnotes?: "omit" | "omit-seeded" | "only";
   /**
-   * A link to a local image, or an absolute image path in code alone on its line, shows the image,
-   * as agents name their screenshots that way more often than they embed them. Web links stay links.
+   * A link to a local image, or an absolute image path in code, shows the image, below any text
+   * beside it, as agents name their screenshots that way more often than they embed them. Web
+   * links stay links.
    */
   readonly imageLinks?: boolean;
 }
@@ -907,43 +908,137 @@ const imageFor = (from: Element, src: string, alt: string): Element => ({
   ...(from.position ? { position: from.position } : {}),
 });
 
-/**
- * MarkdownExtensions.imageLinks: a link of plain text to a local image, and an absolute image path
- * in inline code that is all its paragraph or list item holds, become images. A link around an image,
- * and code among other text, stay as they are.
- */
-function imageLinksToImages(node: Root | Element) {
-  const children = node.children as ElementContent[];
-  const alone =
-    (isElement(node, "p") || isElement(node, "li")) &&
-    children.filter((child) => !(child.type === "text" && child.value.trim() === "")).length === 1;
-  for (let index = 0; index < children.length; index++) {
-    const child = children[index]!;
-    if (child.type !== "element" || child.tagName === "pre") continue;
-    if (child.tagName === "a") {
-      const { href } = child.properties;
-      if (
-        typeof href === "string" &&
-        LOCAL_IMAGE_ADDRESS.test(href) &&
-        isImagePath(href) &&
-        child.children.every((item) => item.type === "text")
-      ) {
-        const label = textOf(child).trim();
-        // A label that is the address, or names the file, says no more than the file's name.
-        const alt = label === "" || label === href || isImagePath(label) ? imageName(href) : label;
-        children[index] = imageFor(child, href, alt);
-      }
-      continue;
+/** A local image path that is all a code element holds, not a command or two paths. */
+const NOT_ONE_PATH = /\n|\s(?:[/~-]|file:|[A-Za-z]:[\\/])/i;
+
+/** The image a link of plain text to a local image, or code holding one's path, shows. */
+function localImage(element: Element, inProse: boolean): Element | undefined {
+  if (element.tagName === "a") {
+    const { href } = element.properties;
+    if (
+      typeof href !== "string" ||
+      !LOCAL_IMAGE_ADDRESS.test(href) ||
+      !isImagePath(href) ||
+      !element.children.every((item) => item.type === "text")
+    ) {
+      return undefined;
     }
-    if (child.tagName === "code") {
-      const path = textOf(child).trim();
-      if (alone && LOCAL_IMAGE_ADDRESS.test(path) && isImagePath(path)) {
-        children[index] = imageFor(child, windowsPath(path) ?? normalizeUri(path), imageName(path));
-      }
-      continue;
-    }
-    imageLinksToImages(child);
+    const label = textOf(element).trim();
+    // A label that is the address, or names the file, says no more than the file's name.
+    const alt = label === "" || label === href || isImagePath(label) ? imageName(href) : label;
+    return imageFor(element, href, alt);
   }
+  if (element.tagName !== "code" || !inProse) return undefined;
+  const path = textOf(element).trim();
+  if (!LOCAL_IMAGE_ADDRESS.test(path) || !isImagePath(path) || NOT_ONE_PATH.test(path)) {
+    return undefined;
+  }
+  return imageFor(element, windowsPath(path) ?? normalizeUri(path), imageName(path));
+}
+
+const LINE_ENDING = (): Text => ({ type: "text", value: "\n" });
+
+const imageBlock = (image: Element): Element => ({
+  type: "element",
+  tagName: "p",
+  properties: {},
+  children: [image],
+  ...(image.position ? { position: image.position } : {}),
+});
+
+// Punctuation that closes a sentence or clause, which a path at its end leaves dangling.
+const TRAILING_PUNCTUATION = /[\p{Po}\p{Pe}\p{Pf}]/gu;
+const isTrailing = (item: ElementContent) =>
+  isElement(item, "br") ||
+  (item.type === "text" && item.value.replace(TRAILING_PUNCTUATION, "").trim() === "");
+
+/**
+ * The images `shown` maps to the elements they replace, in a paragraph's or list item's own text,
+ * in order, for blocks after that text; images that are all it holds stay where they are. Images
+ * that end the text leave it, with the punctuation after them; others put back what they replaced,
+ * so the sentence still reads.
+ */
+function takeImagesFromText(block: Element, shown: ReadonlyMap<Element, Element>): Element[] {
+  const items: Array<{ readonly node: ElementContent; readonly from: ElementContent[] }> = [];
+  const scan = (node: Element) => {
+    for (const item of node.children) {
+      if (item.type === "comment") continue;
+      // A list item's own blocks, such as a nested list, are not its text.
+      if (node === block && isBlockElement(item)) continue;
+      if (
+        item.type === "element" &&
+        !shown.has(item) &&
+        item.tagName !== "code" &&
+        item.children.length > 0
+      ) {
+        scan(item);
+      } else {
+        items.push({ node: item, from: node.children });
+      }
+    }
+  };
+  scan(block);
+  const isImage = (node: ElementContent): node is Element =>
+    node.type === "element" && shown.has(node);
+  let tail = items.length;
+  while (tail > 0 && (isImage(items[tail - 1]!.node) || isTrailing(items[tail - 1]!.node))) tail--;
+  const firstEnding = items.findIndex(({ node }, at) => at >= tail && isImage(node));
+  const images: Element[] = [];
+  items.forEach(({ node, from }, at) => {
+    if (isImage(node)) {
+      // Images that are all the text holds stay where they are.
+      if (tail === 0) return;
+      images.push(node);
+      if (at < tail) from[from.indexOf(node)] = shown.get(node)!;
+      else from.splice(from.indexOf(node), 1);
+    } else if (firstEnding !== -1 && at > firstEnding && node.type === "text") {
+      node.value = node.value.replace(TRAILING_PUNCTUATION, "");
+      if (node.value === "") from.splice(from.indexOf(node), 1);
+    }
+  });
+  return images;
+}
+
+/**
+ * MarkdownExtensions.imageLinks: a plain-text link to a local image, and prose code holding just an
+ * absolute image path, show the image. One among other text shows in a block after that text, so
+ * a label such as "Before:" reads above its screenshot.
+ */
+function imageLinksToImages(tree: Root) {
+  const shown = new Map<Element, Element>();
+  const visit = (node: Root | Element, inProse: boolean) => {
+    const children = node.children as ElementContent[];
+    for (let index = 0; index < children.length; index++) {
+      const child = children[index]!;
+      if (child.type !== "element" || child.tagName === "pre") continue;
+      const image = localImage(child, inProse);
+      if (image) {
+        children[index] = image;
+        shown.set(image, child);
+        continue;
+      }
+      // A link that stays a link keeps what it holds.
+      if (child.tagName === "a") continue;
+      const block = child.tagName === "p" || child.tagName === "li";
+      visit(child, block || (inProse && !isBlockElement(child)));
+      if (!block) continue;
+      const moved = takeImagesFromText(child, shown);
+      if (moved.length === 0) continue;
+      // At the end of the item's text, before a nested list or other block it holds.
+      const firstBlock = child.tagName === "li" ? child.children.findIndex(isBlockElement) : -1;
+      // Blocks sit on lines of their own, as Markdown's do.
+      const blocks = moved.flatMap((image): ElementContent[] =>
+        firstBlock === -1 ? [LINE_ENDING(), imageBlock(image)] : [imageBlock(image), LINE_ENDING()],
+      );
+      if (child.tagName === "p") {
+        children.splice(index + 1, 0, ...blocks);
+        index += blocks.length;
+      } else {
+        child.children.splice(firstBlock === -1 ? child.children.length : firstBlock, 0, ...blocks);
+      }
+    }
+  };
+  visit(tree, false);
 }
 
 /**
