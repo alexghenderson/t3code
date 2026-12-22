@@ -7,6 +7,7 @@ import {
   type UsageSummary,
 } from "@t3tools/contracts";
 import { withoutUsageProviders } from "./usage.ts";
+import { usageLoadingState } from "./usageProgress.ts";
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@t3tools/shared/usageMerge";
 
 /** One environment's answer for a usage window, as a usage page lists it. */
@@ -46,6 +47,28 @@ export function mergeAnsweredUsage(
 }
 
 const NO_HIDDEN_PROVIDERS: ReadonlySet<UsageProviderKind> = new Set();
+
+/** A missing or failed read is not evidence of zero usage. */
+export function usageTotalsStatus(
+  environments: readonly EnvironmentUsageStatus[],
+  merged: MergedUsage,
+) {
+  const loading = usageLoadingState(environments).partial;
+  const needsAccess = environments.some((env) => env.accessRequests.length > 0);
+  const incomplete =
+    needsAccess ||
+    merged.contractMismatches.length > 0 ||
+    environments.some(
+      (env) =>
+        env.error !== null ||
+        env.summary === null ||
+        env.summary.sources.some(
+          (source) => source.status === "failed" || source.status === "partial",
+        ),
+    );
+  const showTotals = merged.records > 0 || (environments.length > 0 && !loading && !incomplete);
+  return { loading, needsAccess, incomplete, showTotals };
+}
 
 /** The selected environments (all for `null`) and their merged usage without hidden providers. */
 export function selectEnvironmentUsage(

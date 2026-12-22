@@ -15,12 +15,15 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, mSource, useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 
+import { makeWindow } from "@t3tools/shared/usageFormat";
 import type { MergedUsage } from "@t3tools/shared/usageMerge";
 import {
   selectEnvironmentUsage,
   type EnvironmentUsageStatus,
 } from "@t3tools/client-runtime/state/usage-selection";
+import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { useConnectedEnvironmentIds } from "./environments";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
 import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
@@ -102,6 +105,42 @@ export interface UsageView {
 }
 
 const NO_HIDDEN_PROVIDERS: ReadonlySet<UsageProviderKind> = new Set();
+
+export function useTodayUsage() {
+  const [today, setToday] = useState(() => makeWindow(1));
+  const connected = useConnectedEnvironmentIds();
+  const usage = useUsage(today, new Set(connected));
+  useLiveRefresh(
+    () => {
+      const next = makeWindow(1);
+      if (next.sinceDay !== today.sinceDay || next.timeZone !== today.timeZone) {
+        setToday(next);
+        return;
+      }
+      // The Usage page's manual refresh also fetches rates and forces a full rescan.
+      // Background reads should reuse recent scans and never restart one in progress.
+      for (const { environmentId, canReadDiagnostics, isPending } of usage.selectedEnvironments) {
+        if (
+          !canReadDiagnostics ||
+          isPending ||
+          !readEnvironmentScope(environmentId, AuthDiagnosticsReadScope)
+        )
+          continue;
+        appAtomRegistry.refresh(
+          serverEnvironment.usageSummary({
+            environmentId,
+            input: usageSummaryInput(
+              today,
+              appAtomRegistry.get(serverEnvironment.usageModelFilterAtom(environmentId)),
+            ),
+          }),
+        );
+      }
+    },
+    { intervalMs: 60_000 },
+  );
+  return usage;
+}
 
 function sameSet<T>(a: ReadonlySet<T> | null, b: ReadonlySet<T> | null): boolean {
   if (a === b) return true;

@@ -142,7 +142,10 @@ describe("mergeUsage", () => {
         environment(
           "env-b",
           summary(
-            [bucket(), bucket({ provider: "codex", model: "gpt-5.6-sol", costUsd: 4 })],
+            [
+              bucket(),
+              bucket({ provider: "codex", model: "gpt-5.6-sol", costUsd: 4, unpricedRecords: 2 }),
+            ],
             [sharedClaude, { provider: "codex", hostId: "mac", homePath: "/home/theo/.codex" }],
           ),
         ),
@@ -151,10 +154,12 @@ describe("mergeUsage", () => {
     );
 
     expect(merged.costUsd).toBe(14);
-    expect(merged.providers.map((provider) => provider.provider).sort()).toEqual([
-      "claude",
-      "codex",
-    ]);
+    expect(merged.costQuality.unpricedShare).toBe(0.2);
+    expect(
+      Object.fromEntries(
+        merged.providers.map((provider) => [provider.provider, provider.unpricedShare]),
+      ),
+    ).toEqual({ claude: 0, codex: 0.4 });
     expect(merged.sessions).toBe(2);
     expect(
       Object.fromEntries(

@@ -68,6 +68,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { UsageStatusBar } from "./usage/UsageStatusBar";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 
@@ -477,7 +478,12 @@ export function AppSidebarLayout({
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
-        className="h-dvh! min-h-0!"
+        className={cn(
+          "min-h-0! [&>[data-slot=sidebar-inset]]:max-h-full",
+          showSidebar
+            ? "[--usage-bar-height:calc(1.75rem+env(safe-area-inset-bottom))] h-[calc(100dvh-var(--usage-bar-height))]!"
+            : "h-dvh!",
+        )}
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         data-window-fullscreen={isWindowFullscreen ? "" : undefined}
         storageKey="chat_thread_sidebar_open"
@@ -489,6 +495,7 @@ export function AppSidebarLayout({
             <Sidebar
               side="left"
               collapsible="offcanvas"
+              className="md:bottom-(--usage-bar-height) md:h-auto"
               data-app-sidebar=""
               {...sidebarArea}
               role="navigation"
@@ -511,6 +518,7 @@ export function AppSidebarLayout({
           </>
         ) : null}
         {children}
+        {showSidebar ? <UsageStatusBar /> : null}
         <BackgroundThreadAnnouncer />
         <RecentThreadSwitcher />
         <SidebarControl showSidebar={showSidebar} />

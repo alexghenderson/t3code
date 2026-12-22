@@ -94,6 +94,12 @@ export function formatUsd(value: number, locale?: string): string {
   return numberFormatter(formatLocale(locale), true).format(value);
 }
 
+export function formatUsageCost(costUsd: number, unpricedShare: number, locale: string): string {
+  if (unpricedShare >= 1) return "-";
+  const cost = formatUsd(costUsd, locale);
+  return unpricedShare > 0 ? `≥${cost}` : cost;
+}
+
 export function formatCount(value: number, locale?: string): string {
   return numberFormatter(formatLocale(locale), false).format(Math.round(value));
 }
