@@ -16,7 +16,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
 import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import {
   COMPOSER_WORKFLOW_RUN_DRAG_TYPE,
   encodeWorkflowRunDragPayload,
@@ -280,7 +280,7 @@ const SidebarWorkflowRunRow = memo(function SidebarWorkflowRunRow(props: {
   const { run } = props.entry.node;
   const state = workflowRunState(props.entry.node, m);
   const title = run.title.trim() || run.workflow;
-  const time = formatRelativeTimeLabel(run.endedAt ?? run.updatedAt, props.nowMs);
+  const time = formatRelativeTimeLabel(run.endedAt ?? run.updatedAt, m, props.nowMs);
   return (
     <button
       type="button"

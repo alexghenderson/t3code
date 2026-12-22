@@ -3,9 +3,9 @@ import type {
   ThreadContextRecord,
   WorkflowRunContextRecord,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
-import { collectInlineContextIds } from "../../lib/composerContextReferences";
+import { mSource, msg } from "gt-react";
+import type { MessageResolver } from "../../i18n/messages";
+import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import type { ComposerThreadDraftState } from "../../composerDraftStore";
 
 /** Compare user content, including edited image bytes, without treating upload metadata as an edit. */
@@ -56,15 +56,41 @@ export function referencedWorkflowRunContexts(draft: {
   return referencedRecords(draft.prompt, draft.workflowRunContexts);
 }
 
+interface ThreadReaders {
+  readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
+  readonly candidateEnvironmentIds: ReadonlyArray<EnvironmentId>;
+  /** The draft's machine and the machines it links to, which the send guard also checks. */
+  readonly draftEnvironmentId: EnvironmentId | null;
+  readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
+}
+
+/**
+ * The candidates whose agent can read every attached thread. A machine holding all of them
+ * comes first; only without one does the draft's machine count through its links.
+ */
+export function environmentsReadingEveryThread(input: ThreadReaders): EnvironmentId[] {
+  const owners = input.candidateEnvironmentIds.filter((environmentId) =>
+    input.threadContexts.every((record) => record.environmentId === environmentId),
+  );
+  if (owners.length > 0) return owners;
+  return input.candidateEnvironmentIds.filter(
+    (environmentId) =>
+      environmentId === input.draftEnvironmentId &&
+      input.threadContexts.every(
+        (record) =>
+          record.environmentId === environmentId ||
+          input.linkedEnvironments.has(record.environmentId),
+      ),
+  );
+}
+
 /** Why a send waits for the user to pick a machine when no machine was chosen automatically. */
 export function loadBalancingSendWarning(
-  input: {
+  input: ThreadReaders & {
     readonly pending: boolean;
-    readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
     readonly workflowRunContexts: ReadonlyArray<WorkflowRunContextRecord>;
-    readonly candidateEnvironmentIds: ReadonlyArray<EnvironmentId>;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (input.pending) {
     return {
@@ -74,20 +100,25 @@ export function loadBalancingSendWarning(
       ),
     };
   }
-  const noMachineReadsEvery = (records: ReadonlyArray<{ readonly environmentId: EnvironmentId }>) =>
-    records.length > 0 &&
-    !input.candidateEnvironmentIds.some((environmentId) =>
-      records.every((record) => record.environmentId === environmentId),
-    );
+  const noMachineReadsEveryThread =
+    input.threadContexts.length > 0 && environmentsReadingEveryThread(input).length === 0;
+  const noMachineReadsEveryRun =
+    input.workflowRunContexts.length > 0 &&
+    environmentsReadingEveryThread({
+      ...input,
+      candidateEnvironmentIds: input.candidateEnvironmentIds.filter((id) =>
+        input.workflowRunContexts.every((run) => run.environmentId === id),
+      ),
+    }).length === 0;
   return {
     title: resolve(msg("Choose a machine to continue")),
-    description: noMachineReadsEvery(input.threadContexts)
+    description: noMachineReadsEveryThread
       ? resolve(
           msg(
             "No machine can read every attached thread. Choose a machine in the composer or remove the threads.",
           ),
         )
-      : noMachineReadsEvery([...input.threadContexts, ...input.workflowRunContexts])
+      : noMachineReadsEveryRun
         ? resolve(
             msg(
               "No machine can read every attached workflow run. Choose a machine in the composer or remove the runs.",
@@ -132,7 +163,7 @@ export function approvalRedirectNotice(
     readonly approvalResponding: boolean;
     readonly approvalArrived: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (input.draftChanged) {
     return input.declined

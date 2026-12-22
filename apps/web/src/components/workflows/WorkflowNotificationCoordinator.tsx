@@ -1,4 +1,4 @@
-import { msg } from "gt-react";
+import { msg, getMessages } from "gt-react";
 import type { AnyRouter } from "@tanstack/react-router";
 import type { EnvironmentId, ThreadId, WorkflowRunsSnapshot } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -6,7 +6,6 @@ import { AsyncResult, type AtomRegistry } from "effect/reactivity";
 import { CircleCheckIcon, MessageCircleQuestionIcon } from "lucide-react";
 
 import { getClientSettings, subscribeClientSettings } from "../../hooks/useSettings";
-import { m } from "../../i18n/messages";
 import { isWindowsPlatform } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import {
@@ -75,12 +74,14 @@ export function startWorkflowNotifications(
     shown.clear();
   };
 
-  const present = (
+  const present = async (
     environmentId: EnvironmentId,
     runId: string,
     run: WorkflowRunObservation,
     kind: WorkflowNotificationKind,
   ) => {
+    const m = await getMessages();
+    if (!watched.has(environmentId)) return;
     const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
     const key = runKeyOf(environmentId, runId);
     const finished = kind === "finished";
@@ -169,7 +170,7 @@ export function startWorkflowNotifications(
         }
         for (const [runId, run] of next) {
           const kind = workflowNotificationKind(prior.get(runId), run, firstReadAtMs);
-          if (kind !== null) present(environmentId, runId, run, kind);
+          if (kind !== null) void present(environmentId, runId, run, kind);
         }
       },
       { immediate: true },

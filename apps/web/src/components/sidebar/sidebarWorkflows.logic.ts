@@ -10,9 +10,9 @@ import type {
   WorkflowRun,
   WorkflowRunsSnapshot,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /** How many finished runs the sidebar keeps under Recent. */
 export const SIDEBAR_RECENT_WORKFLOW_RUNS = 5;
@@ -93,7 +93,7 @@ export interface WorkflowRunMenuState {
 /** A sidebar run's context menu. Opening the run is the row's own click. */
 export function buildWorkflowRunMenuItems(
   state: WorkflowRunMenuState,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<WorkflowRunMenuId>> {
   const paused = state.run.status === "paused";
   return [

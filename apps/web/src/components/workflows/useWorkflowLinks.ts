@@ -10,7 +10,7 @@ import {
   EnvironmentId,
   ThreadId,
 } from "@t3tools/contracts";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { createContext, use, type KeyboardEvent, type MouseEvent } from "react";
 
 import { recordVisitForThread } from "../../browserHistoryStore";
@@ -22,7 +22,6 @@ import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextM
 import { isElectron } from "../../env";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../hooks/useSettings";
-import { m } from "../../i18n/messages";
 import { readLocalApi } from "../../localApi";
 import { useQuietThreadShell } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
@@ -76,6 +75,7 @@ export function useWorkflowLinks(
   };
 } {
   const gt = useGT();
+  const m = useMessages();
   const host = use(WorkflowLinksContext);
   const offscreen = use(OffscreenThreadPanelContext);
   const target = thread ?? host?.runThread ?? null;

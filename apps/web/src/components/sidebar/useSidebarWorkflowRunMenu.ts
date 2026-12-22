@@ -1,11 +1,10 @@
 import type { ContextMenuSource, EnvironmentId } from "@t3tools/contracts";
 import { workflowRunContextRecord } from "@t3tools/shared/composerContextReferences";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 import { type ComposerThreadTarget, useComposerDraftStore } from "../../composerDraftStore";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
-import { m } from "../../i18n/messages";
 import { startDeferredChangeRequestLinkOpen } from "../../lib/openPullRequestLink";
 import { readLocalApi } from "../../localApi";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -49,6 +48,7 @@ export function useSidebarWorkflowRunMenu(): (
   position: { readonly x: number; readonly y: number },
   source: ContextMenuSource,
 ) => void {
+  const m = useMessages();
   const router = useRouter();
   const navigate = useNavigate();
   const readDefinitions = useAtomQueryRunner(serverEnvironment.workflowDefinition, {
@@ -94,16 +94,19 @@ export function useSidebarWorkflowRunMenu(): (
     const { environmentId } = entry;
     const { run } = entry.node;
     const composer = composerOn(router.state.matches.at(-1)?.params ?? {}, environmentId);
-    const items = buildWorkflowRunMenuItems({
-      run,
-      canAddToChat: composer !== null,
-      canResume: appAtomRegistry.get(
-        serverEnvironment.resumeWorkflowRun.permissionAtom(environmentId),
-      ),
-      canCancel: appAtomRegistry.get(
-        serverEnvironment.cancelWorkflowRun.permissionAtom(environmentId),
-      ),
-    });
+    const items = buildWorkflowRunMenuItems(
+      {
+        run,
+        canAddToChat: composer !== null,
+        canResume: appAtomRegistry.get(
+          serverEnvironment.resumeWorkflowRun.permissionAtom(environmentId),
+        ),
+        canCancel: appAtomRegistry.get(
+          serverEnvironment.cancelWorkflowRun.permissionAtom(environmentId),
+        ),
+      },
+      m,
+    );
     void api.contextMenu
       .show(items, position, source)
       .then(async (picked) => {

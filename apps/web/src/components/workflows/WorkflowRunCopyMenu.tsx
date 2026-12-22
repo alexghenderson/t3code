@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useRef } from "react";
 
@@ -18,10 +18,11 @@ export function WorkflowRunCopyMenu({
   readonly workflow: string | null;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const trigger = useRef<HTMLButtonElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
     timeout: 1200,
-    onError: (error) => showAnchoredCopyErrorToast(trigger, error),
+    onError: (error) => showAnchoredCopyErrorToast(trigger, error, m),
   });
   const label = isCopied ? gt`Copied` : gt({ context: "submenu of things to copy" })`Copy`;
   return (
