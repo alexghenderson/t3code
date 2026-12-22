@@ -22398,6 +22398,8 @@
   "c11edf3b18611877": "Coste por hora y proveedor",
   "b29c533ced7a7884": "Tokens procesados por día y proveedor",
   "5785fd3d7b2b3e8d": "Coste por día y proveedor",
+  "c36c2f6bda89e305": [["rate"], " tokens/min"],
+  "d5ccbbafd2a41ee0": "Coste diario previsto",
   "5a65f75169897173": "Los datos de uso pueden estar incompletos",
   "5012753505e77a68": "Entrada",
   "28b61d66af6934a2": "Lectura de caché",

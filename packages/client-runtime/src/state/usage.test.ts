@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { EnvironmentPresentation } from "../connection/presentation.ts";
 import { refreshUsage, refreshUsageLimits } from "./usage.ts";
+import { nextUsageSample } from "./usageSelection.ts";
 
 const input = {
   sinceDay: UsageDay.make("2026-09-05"),
@@ -28,6 +29,31 @@ const summary: UsageSummary = {
   pricing,
   scanDurationMs: 1,
 };
+
+it("does not treat a changed time window or source as a burst of tokens", () => {
+  const env = {
+    environmentId: EnvironmentId.make("local"),
+    label: "Local",
+    pinned: false,
+    isPending: false,
+    canReadDiagnostics: true,
+    accessRequests: [],
+    isConnected: true,
+    error: null,
+    summary,
+  };
+  const start = Date.parse(summary.readAt);
+  const first = nextUsageSample(null, [env], 100, start);
+  const next = nextUsageSample(first, [env], 160, start + 30_000);
+  expect(next.tokensPerMinute).toBe(120);
+  expect(nextUsageSample(next, [env], 160, start + 30_000)).toBe(next);
+  const remote = { ...env, environmentId: EnvironmentId.make("remote") };
+  const tomorrow = { ...env, summary: { ...summary, sinceDay: UsageDay.make("2026-09-06") } };
+  for (const changed of [[env, remote], [tomorrow]]) {
+    expect(nextUsageSample(next, changed, 5000, start + 90_000).tokensPerMinute).toBeNull();
+  }
+});
+
 const registries: AtomRegistry.AtomRegistry[] = [];
 afterEach(() => {
   for (const registry of registries.splice(0)) registry.dispose();

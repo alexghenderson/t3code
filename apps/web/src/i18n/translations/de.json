@@ -22491,6 +22491,8 @@
   "c11edf3b18611877": "Kosten pro Stunde nach Anbieter",
   "b29c533ced7a7884": "Verarbeitete Tokens pro Tag nach Anbieter",
   "5785fd3d7b2b3e8d": "Kosten pro Tag nach Anbieter",
+  "c36c2f6bda89e305": [["rate"], " Token/Min."],
+  "d5ccbbafd2a41ee0": "Voraussichtliche Tageskosten",
   "5a65f75169897173": "Die Nutzungsdaten sind möglicherweise unvollständig",
   "5012753505e77a68": "Eingabe",
   "28b61d66af6934a2": "Cache-Lesen",

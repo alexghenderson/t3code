@@ -22,7 +22,7 @@ import { applyShellStreamEvent } from "./shellReducer.ts";
 import { canSnooze, effectiveSnoozed } from "./threadSettled.ts";
 import { isThreadWorking } from "./threadInbox.ts";
 import { filterVisibleThreadListThreads } from "./threadList.ts";
-import { resolveThreadListStatus } from "./threadStatus.ts";
+import { activeThreadSummary, resolveThreadListStatus } from "./threadStatus.ts";
 import {
   childThreadInputsTitle,
   createEnvironmentThreadShellAtoms,
@@ -568,6 +568,18 @@ describe("v2 thread shell lists", () => {
     expect(isThreadWorking(login)).toBe(false);
     // No question to answer, so the list says it needs you rather than asking for input.
     expect(resolveThreadListStatus(login)).toBe("action");
+    const working = presentThreadShell(environmentId, {
+      ...v2ThreadShell,
+      activityRunStatus: "running",
+      runningSubagentCount: 2,
+    });
+    const approval = { ...working, hasPendingApprovals: true, runningSubagentCount: 0 };
+    expect(
+      activeThreadSummary(
+        [plain, login, working, approval, { ...working, environmentId: remoteEnvironmentId }],
+        new Set([environmentId]),
+      ),
+    ).toEqual({ running: [working], waiting: [plain, login, approval], subagents: 2 });
 
     // A snoozed wait stays snoozed after an unrelated run ends; only a fresh mark wakes it,
     // even behind an older open question.

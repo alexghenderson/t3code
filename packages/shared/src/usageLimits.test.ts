@@ -896,6 +896,8 @@ describe("pools", () => {
       now,
     );
     expect(untimed[0]?.windows[0]?.pace).toBe("on");
+    expect(untimed[0]?.windows[0]?.paceRatio).toBeCloseTo(1);
+    expect(session?.paceRatio).toBeCloseTo(60 / 70);
     expect(session).toMatchObject({
       id: "five_hour",
       remainingPercent: 40,

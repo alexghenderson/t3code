@@ -100,6 +100,14 @@ export function formatUsageCost(costUsd: number, unpricedShare: number, locale: 
   return unpricedShare > 0 ? `≥${cost}` : cost;
 }
 
+/** Extrapolate the day's average over the local calendar day, including DST changes. */
+export function projectedDailyCost(costUsd: number, readAt: number): number | null {
+  const midnight = new Date(readAt).setHours(0, 0, 0, 0);
+  const tomorrow = new Date(readAt).setHours(24, 0, 0, 0);
+  const elapsed = readAt - midnight;
+  return elapsed >= 60_000 ? costUsd * ((tomorrow - midnight) / elapsed) : null;
+}
+
 export function formatCount(value: number, locale?: string): string {
   return numberFormatter(formatLocale(locale), false).format(Math.round(value));
 }

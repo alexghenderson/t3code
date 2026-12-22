@@ -22514,6 +22514,8 @@
   "c11edf3b18611877": "Coût par heure et par fournisseur",
   "b29c533ced7a7884": "Tokens traités par jour et par fournisseur",
   "5785fd3d7b2b3e8d": "Coût par jour et par fournisseur",
+  "c36c2f6bda89e305": [["rate"], " jetons/min"],
+  "d5ccbbafd2a41ee0": "Coût journalier prévu",
   "5a65f75169897173": "Les données d’utilisation peuvent être incomplètes",
   "5012753505e77a68": "Entrée",
   "28b61d66af6934a2": "Lecture du cache",

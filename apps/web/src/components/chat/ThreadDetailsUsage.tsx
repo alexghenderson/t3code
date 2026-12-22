@@ -11,6 +11,7 @@ import {
   type LimitPace,
   type LimitPoolMember,
   type LimitPoolWindow,
+  nextPoolReset,
   paceOf,
   paceRemainingPercent,
   remainingPercent,
@@ -48,7 +49,6 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
-  nextPoolReset,
   poolSources,
   resolveThreadDetailsLimits,
   resolveThreadHttpQuotas,

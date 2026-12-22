@@ -24087,6 +24087,8 @@
   "c11edf3b18611877": "Koszt godzinowy według dostawcy",
   "b29c533ced7a7884": "Dziennie przetworzone tokeny według dostawcy",
   "5785fd3d7b2b3e8d": "Koszt dzienny według dostawcy",
+  "c36c2f6bda89e305": [["rate"], " tokenów/min"],
+  "d5ccbbafd2a41ee0": "Prognozowany koszt dzienny",
   "5a65f75169897173": "Dane o użyciu mogą być niepełne",
   "5012753505e77a68": "Wejście",
   "28b61d66af6934a2": "Odczyt cache",

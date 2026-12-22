@@ -15,7 +15,7 @@ import { msg, mSource } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 
 /** How many finished runs the sidebar keeps under Recent. */
-export const SIDEBAR_RECENT_WORKFLOW_RUNS = 5;
+const SIDEBAR_RECENT_WORKFLOW_RUNS = 5;
 
 export interface SidebarWorkflowRun {
   readonly key: string;

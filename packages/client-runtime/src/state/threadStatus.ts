@@ -1,4 +1,8 @@
-import { resolveThreadConnectionStatus, type EnvironmentThreadShell } from "./models.ts";
+import {
+  resolveThreadConnectionStatus,
+  threadFollowsConnection,
+  type EnvironmentThreadShell,
+} from "./models.ts";
 import { hasUnseenRunFailure } from "./threadSettled.ts";
 
 export type ThreadListStatus =
@@ -80,6 +84,41 @@ export function resolveThreadRequest(thread: ThreadListStatusInput) {
     return "request";
   }
   return null;
+}
+
+/** Navigation rows already fold delegated work into its parent. Keep subagents separate. */
+export function activeThreadSummary(
+  threads: readonly EnvironmentThreadShell[],
+  connected: ReadonlySet<EnvironmentThreadShell["environmentId"]>,
+) {
+  const running: EnvironmentThreadShell[] = [];
+  const waiting: EnvironmentThreadShell[] = [];
+  let subagents = 0;
+  for (const thread of threads) {
+    if (!connected.has(thread.environmentId)) continue;
+    subagents += thread.runningSubagentCount ?? 0;
+    const request = resolveThreadRequest(thread);
+    const status = thread.runtime?.status;
+    if (
+      request === "approval" ||
+      request === "input" ||
+      request === "action" ||
+      status === "queued" ||
+      status === "waiting" ||
+      (status === "idle" && threadFollowsConnection(thread)) ||
+      (status === "running" && thread.blockedOnThreadWait)
+    ) {
+      waiting.push(thread);
+    } else if (
+      status === "running" ||
+      status === "preparing" ||
+      status === "starting" ||
+      thread.remoteWorking
+    ) {
+      running.push(thread);
+    }
+  }
+  return { running, waiting, subagents };
 }
 
 export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadListStatus {
