@@ -9,7 +9,7 @@ import { getMessages, msg } from "gt-react";
 import { isWebUrl } from "./browser/webUrl";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
-import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
+import { createClientSettingsPersistence } from "./clientPersistenceStorage";
 
 let cachedApi: LocalApi | undefined;
 
@@ -75,20 +75,7 @@ export function createLocalApi(): LocalApi {
         dismissContextMenu();
       },
     },
-    persistence: {
-      getClientSettings: async () => {
-        if (window.desktopBridge) {
-          return window.desktopBridge.getClientSettings();
-        }
-        return readBrowserClientSettings();
-      },
-      setClientSettings: async (settings) => {
-        if (window.desktopBridge) {
-          return window.desktopBridge.setClientSettings(settings);
-        }
-        writeBrowserClientSettings(settings);
-      },
-    },
+    persistence: createClientSettingsPersistence(),
   };
 }
 
