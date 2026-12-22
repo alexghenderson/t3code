@@ -2,11 +2,29 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   normalizePreviewUrl,
+  parseBrowserLinkHostname,
   PreviewUrlNormalizationError,
   resolveAddressBarInput,
+  resolveBrowserLinkTarget,
   previewPdfAssetUrl,
   resolveSearchUrlTemplate,
 } from "./preview.ts";
+
+it("applies browser rules only to the exact web hostname, independent of port and path", () => {
+  const host = parseBrowserLinkHostname(" https://Docs.Example.com:444/path?q=1 ");
+  expect(host).toBe("docs.example.com");
+  expect(parseBrowserLinkHostname("localhost:5173")).toBe("localhost");
+  expect(parseBrowserLinkHostname("*.example.com")).toBeNull();
+  expect(parseBrowserLinkHostname("https://user@example.com")).toBeNull();
+  const browserLinkRules = { "docs.example.com": "system", localhost: "app" } as const;
+  const app = { browserLinkRules, browserLinkTarget: "app" } as const;
+  const system = { browserLinkRules, browserLinkTarget: "system" } as const;
+  expect(resolveBrowserLinkTarget("http://DOCS.example.com.:3000/", app)).toBe("system");
+  expect(resolveBrowserLinkTarget("https://sub.docs.example.com/", app)).toBe("app");
+  expect(resolveBrowserLinkTarget("http://localhost:8080/page", system)).toBe("app");
+  expect(resolveBrowserLinkTarget("https://localhost@example.com/", system)).toBe("system");
+  expect(resolveBrowserLinkTarget("ftp://localhost/file", app)).toBe("system");
+});
 
 describe("previewPdfAssetUrl", () => {
   it.each(["https://host.tailnet.test"])(

@@ -8,6 +8,7 @@ import {
   CLIENT_SETTINGS_FILE_NAME,
   decodeClientSettingsJson,
 } from "@t3tools/shared/clientSettingsFile";
+import { resolveBrowserLinkTarget } from "@t3tools/shared/preview";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -40,17 +41,17 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
 
   // Other servers have no "Open links in" setting, and their users may be on any device.
-  const linkTarget =
+  const linkTarget = (url: string) =>
     config.mode === "desktop"
       ? fs.readFileString(path.join(config.stateDir, CLIENT_SETTINGS_FILE_NAME)).pipe(
           Effect.flatMap(decodeClientSettingsJson),
-          Effect.map((settings) => settings.browserLinkTarget),
+          Effect.map((settings) => resolveBrowserLinkTarget(url, settings)),
           Effect.orElseSucceed(() => DEFAULT_BROWSER_LINK_TARGET),
         )
       : Effect.succeed<BrowserLinkTarget>("app");
 
   const open: ThreadBrowser["Service"]["open"] = Effect.fn("ThreadBrowser.open")(function* (input) {
-    const target = yield* linkTarget;
+    const target = yield* linkTarget(input.url);
     if (target === "system") return target;
     // A server tab with no automation owner: every client can show it, and no agent holds it.
     yield* previews.open({

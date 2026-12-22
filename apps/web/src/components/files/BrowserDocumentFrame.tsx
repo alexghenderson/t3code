@@ -28,6 +28,7 @@ import {
   matchesKeybindingShortcut,
   normalizeEventKey,
 } from "@t3tools/shared/keybindings";
+import { hasBrowserLinkRule } from "@t3tools/shared/preview";
 import {
   lazy,
   type ReactNode,
@@ -48,6 +49,7 @@ import { useOpenLink } from "~/browser/useOpenLink";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePreview";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { getClientSettings } from "~/hooks/useSettings";
 import { shortcutConflictKey } from "~/keybindings";
 import { useOpenIssueLink } from "~/lib/openIssueLink";
 import { useOpenChangeRequestLink } from "~/lib/openPullRequestLink";
@@ -447,6 +449,7 @@ export function HtmlRenderDocument(props: {
     };
     if (
       props.threadRef !== undefined &&
+      !hasBrowserLinkRule(url, getClientSettings()) &&
       (openChangeRequestLink(event, url, undefined, props.threadRef.environmentId) ||
         openIssueLink(event, url, props.threadRef.environmentId))
     ) {

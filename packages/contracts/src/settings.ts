@@ -483,6 +483,9 @@ export const ClientSettingsSchema = Schema.Struct({
   browserLinkTarget: BrowserLinkTarget.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_LINK_TARGET)),
   ),
+  browserLinkRules: Schema.Record(TrimmedNonEmptyString, BrowserLinkTarget).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
 
   browserSearchEngine: BrowserSearchEngine.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_SEARCH_ENGINE)),

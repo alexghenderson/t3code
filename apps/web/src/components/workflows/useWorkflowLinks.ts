@@ -14,14 +14,14 @@ import { msg, useGT, useMessages } from "gt-react";
 import { createContext, use, type KeyboardEvent, type MouseEvent } from "react";
 
 import { recordVisitForThread } from "../../browserHistoryStore";
-import { resolveLinkTarget } from "../../browser/browserLinkTarget";
+import { hasBrowserLinkRule } from "@t3tools/shared/preview";
+import { resolveLinkTarget, useBrowserLinkPreferences } from "../../browser/browserLinkTarget";
 import { isBrowserSettingsReadError, openUrlInPreview } from "../../browser/openFileInPreview";
 import { usePreviewAvailable } from "../../browser/previewRuntime";
 import { loopbackWebPort, useOpenInSystemBrowser } from "../../browser/useOpenInSystemBrowser";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
 import { isElectron } from "../../env";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
-import { useClientSettings } from "../../hooks/useSettings";
 import { readLocalApi } from "../../localApi";
 import { useQuietThreadShell } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
@@ -93,7 +93,7 @@ export function useWorkflowLinks(
     threadRef !== null && direct && canPreview && previewAvailable && shell !== null
       ? threadRef
       : null;
-  const preference = useClientSettings((settings) => settings.browserLinkTarget);
+  const preference = useBrowserLinkPreferences();
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   const openInSystemBrowser = useOpenInSystemBrowser(direct ? threadEnvironmentId : environmentId);
 
@@ -140,6 +140,7 @@ export function useWorkflowLinks(
       if (
         plain &&
         options?.inPlace !== false &&
+        !hasBrowserLinkRule(href, preference) &&
         host?.openInPlace(href, event.currentTarget) === true
       ) {
         event.preventDefault();

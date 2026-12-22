@@ -1425,6 +1425,15 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("links default browser in-app browser external open")],
   },
   {
+    id: "browser-link-rules",
+    title: msg("Browser rules by hostname"),
+    to: "/settings/browser",
+    searchTerms: [
+      msg("links default browser in-app browser external open"),
+      "URL domain system integrated",
+    ],
+  },
+  {
     id: "browser-search-engine",
     title: msg("Search engine"),
     to: "/settings/browser",

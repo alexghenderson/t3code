@@ -8,7 +8,7 @@ T3 Code includes a built-in preview browser beside your conversation so you and 
 - **Local vs. remote**: On the desktop app, tabs for your local environment run natively. On web, mobile, or remote environments, tabs stream from the host's headless Chromium (~120 MB one-time download; see [Browser host setup](./remote-access.md#browser-host-setup)). On desktop, tabs you open for a remote environment can also load locally over the [preview tunnel](./remote-access.md#browser-on-a-remote-environment).
 - **Find on page**: Press `mod+f` inside a desktop browser tab (or use its **⋮** menu if the page intercepts `mod+f`).
 - **Default browser (macOS)**: You can set the desktop app as your [default web browser](./default-browser.md).
-- **From the terminal**: On Linux hosts, pages that commands in a thread's terminal open, like sign-in links, can open as tabs here. On the desktop app this follows **Open links in** ([details](./terminal.md#links-that-open-a-browser)).
+- **From the terminal**: On Linux hosts, pages that commands in a thread's terminal open, like sign-in links, can open as tabs here. On the desktop app this follows your [browser preferences](./terminal.md#links-that-open-a-browser).
 
 ## Profiles, viewports, and settings
 
@@ -16,7 +16,8 @@ Configure defaults in **Settings → Browser**:
 
 - **Browser profiles**: Maintain separate cookie/storage profiles and set a **Default browser profile**. Desktop users can copy signed-in cookies from Chrome, Safari, Firefox, Zen, or Helium ([Import browser sessions](./browser-import.md)).
 - **Viewport, zoom & appearance**: Set **Default browser viewport** (fill, freeform, or phone/tablet presets with portrait/landscape rotation), **Default browser zoom**, and **Default browser appearance** (system/light/dark).
-- **Links & search**: Configure **Open links in** and **Search engine**.
+- **Links**: On desktop and web, choose a default under **Open links in**. Under **Browser rules by hostname**, enter a hostname or paste a URL, choose **Your default browser** or **T3 Code**, and click **Add**. Only the hostname is saved: `https://example.com/docs` matches `http://example.com:8080/` but not `www.example.com`. Rules override the default and built-in pull request and issue panels. Hold ⌘ or Ctrl while clicking to use your system browser just once.
+- **Search**: Choose a **Search engine** for the address bar.
 
 ## Pick elements, annotate, and record
 

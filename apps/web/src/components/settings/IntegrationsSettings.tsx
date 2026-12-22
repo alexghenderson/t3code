@@ -8,7 +8,7 @@ import {
   AuthSettingsWriteScope,
   BrowserImportFailureReason,
   BROWSER_PROFILE_MAX_COUNT,
-  type BrowserLinkTarget,
+  BrowserLinkTarget,
   type BrowserProfile,
   BrowserSearchEngine,
   BROWSER_CUSTOM_SEARCH_URL_MAX_LENGTH,
@@ -37,9 +37,9 @@ import {
   type PreviewViewportSetting,
 } from "@t3tools/contracts";
 import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
-import { isValidSearchUrlTemplate } from "@t3tools/shared/preview";
+import { isValidSearchUrlTemplate, parseBrowserLinkHostname } from "@t3tools/shared/preview";
 import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
-import { MoreVertical, Plus as PlusIcon } from "lucide-react";
+import { MoreVertical, Plus as PlusIcon, Trash2Icon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { useRef, useState } from "react";
 import { getMessages, msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
@@ -88,6 +88,7 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
+import { Input } from "../ui/input";
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import {
   Select,
@@ -694,10 +695,40 @@ const LINK_TARGET_LABELS: Readonly<Record<BrowserLinkTarget, string>> = {
   app: "T3 Code",
 };
 
-function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) {
+function BrowserTargetSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: BrowserLinkTarget;
+  onChange: (target: BrowserLinkTarget) => void;
+}) {
+  const m = useMessages();
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        if (next === "system" || next === "app") onChange(next);
+      }}
+    >
+      <SelectTrigger size="sm" className="sm:min-w-40" aria-label={label}>
+        <SelectValue>{m(LINK_TARGET_LABELS[value])}</SelectValue>
+      </SelectTrigger>
+      <SelectPopup align="end" alignItemWithTrigger={false}>
+        {BrowserLinkTarget.literals.map((target) => (
+          <SelectItem hideIndicator key={target} value={target}>
+            {m(LINK_TARGET_LABELS[target])}
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
+  );
+}
+
+function BrowserLinkTargetSetting() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
-  const m = useMessages();
   const linkTarget = useClientSettings((settings) => settings.browserLinkTarget);
   const updateSettings = useUpdateScopedSettings();
 
@@ -707,7 +738,7 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
       devicePreference
       description={gt`Where links in the chat and terminal open. Hold ⌘ or Ctrl while clicking a link to open it in your default browser either way.`}
       resetAction={
-        !disabled && linkTarget !== DEFAULT_BROWSER_LINK_TARGET ? (
+        linkTarget !== DEFAULT_BROWSER_LINK_TARGET ? (
           <SettingResetButton
             ariaLabel={gt`Reset link target to default`}
             onClick={() => updateSettings({ browserLinkTarget: DEFAULT_BROWSER_LINK_TARGET })}
@@ -715,32 +746,114 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
         ) : null
       }
       control={
-        <Select
-          disabled={disabled}
+        <BrowserTargetSelect
+          label={gt`Open links in`}
           value={linkTarget}
-          onValueChange={(value) => {
-            if (value === "system" || value === "app") {
-              updateSettings({ browserLinkTarget: value });
-            }
-          }}
-        >
-          <SelectTrigger
-            size="sm"
-            className="w-full sm:w-auto sm:min-w-40"
-            aria-label={gt`Open links in`}
-          >
-            <SelectValue>{m(LINK_TARGET_LABELS[linkTarget])}</SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {(Object.keys(LINK_TARGET_LABELS) as ReadonlyArray<BrowserLinkTarget>).map((target) => (
-              <SelectItem hideIndicator key={target} value={target}>
-                {m(LINK_TARGET_LABELS[target])}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
+          onChange={(browserLinkTarget) => updateSettings({ browserLinkTarget })}
+        />
       }
     />
+  );
+}
+
+function BrowserLinkRulesSetting() {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const rules = useClientSettings((settings) => settings.browserLinkRules);
+  const defaultTarget = useClientSettings((settings) => settings.browserLinkTarget);
+  const updateSettings = useUpdateScopedSettings();
+  const [input, setInput] = useState("");
+  const [target, setTarget] = useState<BrowserLinkTarget | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const hostname = parseBrowserLinkHostname(input);
+  const duplicate = hostname !== null && Object.hasOwn(rules, hostname);
+  const nextTarget = target ?? (defaultTarget === "app" ? "system" : "app");
+  const showError = submitted && (!hostname || duplicate);
+
+  const save = (host: string, browser: BrowserLinkTarget) =>
+    updateSettings({ browserLinkRules: { ...rules, [host]: browser } });
+
+  return (
+    <SettingsRow
+      {...searchableSetting("browser-link-rules")}
+      devicePreference
+      description={gt`Enter a hostname or paste a URL. Rules match the exact hostname on any port.`}
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-3 pb-2 @min-[28rem]/settings-row:grid-cols-[minmax(0,1fr)_auto_auto]">
+        {Object.entries(rules).map(([host, browser]) => (
+          <div key={host} className="col-span-full grid grid-cols-subgrid items-center gap-2">
+            <span className="col-span-full font-mono text-xs wrap-anywhere @min-[28rem]/settings-row:col-span-1">
+              {host}
+            </span>
+            <BrowserTargetSelect
+              label={gt`Browser for ${{ host }}`}
+              value={browser}
+              onChange={(value) => save(host, value)}
+            />
+            <div className="justify-self-center">
+              <Button
+                size="icon-sm"
+                variant="ghost-destructive"
+                aria-label={gt`Remove rule for ${{ host }}`}
+                onClick={() => {
+                  const remaining = { ...rules };
+                  delete remaining[host];
+                  updateSettings({ browserLinkRules: remaining });
+                }}
+              >
+                <Trash2Icon />
+              </Button>
+            </div>
+          </div>
+        ))}
+        <form
+          className="col-span-full grid grid-cols-subgrid items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!hostname || duplicate) {
+              setSubmitted(true);
+              return;
+            }
+            save(hostname, nextTarget);
+            setInput("");
+            setSubmitted(false);
+          }}
+        >
+          <div className="col-span-full min-w-0 @min-[28rem]/settings-row:col-span-1">
+            <Input
+              size="sm"
+              aria-label={gt`Hostname or URL`}
+              aria-invalid={showError}
+              placeholder="example.com"
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              value={input}
+              onValueChange={(value) => {
+                setInput(value);
+                setSubmitted(false);
+              }}
+            />
+          </div>
+          <BrowserTargetSelect
+            label={gt`Browser for new rule`}
+            value={nextTarget}
+            onChange={setTarget}
+          />
+          <Button type="submit" size="sm" variant="outline" disabled={!input.trim()}>
+            <PlusIcon />
+            <T>Add</T>
+          </Button>
+        </form>
+        {showError ? (
+          <p role="alert" className="col-span-full text-xs text-destructive-foreground">
+            {duplicate
+              ? gt`This hostname already has a rule.`
+              : gt`Enter a valid hostname or web URL.`}
+          </p>
+        ) : null}
+      </div>
+    </SettingsRow>
   );
 }
 
@@ -1696,9 +1809,10 @@ export function BrowserSettingsPanel() {
         <AgentBrowserAccessSetting />
       </SettingsSection>
       <SettingsSection id="browser" title={gt`Browsing`}>
+        <BrowserLinkTargetSetting />
+        <BrowserLinkRulesSetting />
         <SettingsUnavailableGroup message={desktopOnlyMessage}>
           <BrowserProfilesSetting disabled={desktopOnly} />
-          <BrowserLinkTargetSetting disabled={desktopOnly} />
           <BrowserAutoShowFloatingPreviewSetting disabled={desktopOnly} />
         </SettingsUnavailableGroup>
         {/* Not desktop-only: web clients search from server-run browser tabs too. */}
