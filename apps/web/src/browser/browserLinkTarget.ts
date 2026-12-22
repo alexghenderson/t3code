@@ -3,13 +3,15 @@ import {
   type BrowserLinkTarget,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { type BrowserLinkPreferences, resolveBrowserLinkTarget } from "@t3tools/shared/preview";
 
-import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
+import {
+  ensureClientSettingsHydrated,
+  getClientSettings,
+  useClientSettings,
+} from "~/hooks/useSettings";
 import { readEnvironmentScope } from "~/state/session";
 import { isPreviewAvailableFor } from "./previewRuntime";
-import { isWebUrl } from "./webUrl";
-
-export { isWebUrl };
 
 export interface ResolveLinkTargetInput {
   readonly url: string;
@@ -20,7 +22,7 @@ export interface ResolveLinkTargetInput {
     readonly altKey?: boolean | undefined;
     readonly button?: number | undefined;
   };
-  readonly preference: BrowserLinkTarget;
+  readonly preference: BrowserLinkPreferences;
   readonly canOpenInApp: boolean;
 }
 
@@ -33,16 +35,21 @@ export function resolveLinkTarget(input: ResolveLinkTargetInput): BrowserLinkTar
     input.event.button === 1
   )
     return "system";
-  if (input.preference !== "app") return "system";
   if (!input.canOpenInApp) return "system";
-  if (!isWebUrl(input.url)) return "system";
-  return "app";
+  return resolveBrowserLinkTarget(input.url, input.preference);
+}
+
+export function useBrowserLinkPreferences(): BrowserLinkPreferences {
+  return useClientSettings(({ browserLinkTarget, browserLinkRules }) => ({
+    browserLinkTarget,
+    browserLinkRules,
+  }));
 }
 
 /** Before hydration, the default "system" would ignore a saved "app" link target. */
-export async function resolveBrowserLinkTargetPreference(): Promise<BrowserLinkTarget> {
+export async function resolveBrowserLinkTargetPreference(): Promise<BrowserLinkPreferences> {
   await ensureClientSettingsHydrated();
-  return getClientSettings().browserLinkTarget;
+  return getClientSettings();
 }
 
 export function canOpenLinksInApp(threadRef: ScopedThreadRef | null | undefined): boolean {

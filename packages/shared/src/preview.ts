@@ -1,4 +1,4 @@
-import type { BrowserSearchEngine } from "@t3tools/contracts";
+import type { BrowserLinkTarget, BrowserSearchEngine, ClientSettings } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 import { isLocalLoopbackHost, isWildcardHost, normalizeHostname } from "./hostClassification.ts";
@@ -106,6 +106,54 @@ const KNOWN_NON_WEB_SCHEMES: ReadonlySet<string> = new Set([
   "ws:",
   "wss:",
 ]);
+
+export type BrowserLinkPreferences = Pick<ClientSettings, "browserLinkTarget" | "browserLinkRules">;
+
+export function parseBrowserLinkHostname(input: string): string | null {
+  const value = input.trim();
+  if (!value || /^[/?#\\]/.test(value) || /[\r\n\t]/.test(value)) return null;
+  try {
+    const url = new URL(normalizePreviewUrl(value));
+    if (url.username || url.password) return null;
+    const hostname = normalizeHostname(url.hostname);
+    if (hostname.includes(":")) return hostname;
+    return hostname.length <= 253 &&
+      hostname.split(".").every((label) => /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/.test(label))
+      ? hostname
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function browserLinkRuleForHost(
+  rules: ClientSettings["browserLinkRules"],
+  hostname: string,
+): BrowserLinkTarget | undefined {
+  const key = normalizeHostname(hostname);
+  return Object.hasOwn(rules, key) ? rules[key] : undefined;
+}
+
+function webHostname(url: string): string | null {
+  const parsed = URL.parse(url);
+  return parsed?.protocol === "http:" || parsed?.protocol === "https:" ? parsed.hostname : null;
+}
+
+export function hasBrowserLinkRule(url: string, settings: BrowserLinkPreferences): boolean {
+  const hostname = webHostname(url);
+  return (
+    hostname !== null && browserLinkRuleForHost(settings.browserLinkRules, hostname) !== undefined
+  );
+}
+
+export function resolveBrowserLinkTarget(
+  url: string,
+  settings: BrowserLinkPreferences,
+): BrowserLinkTarget {
+  const hostname = webHostname(url);
+  if (hostname === null) return "system";
+  return browserLinkRuleForHost(settings.browserLinkRules, hostname) ?? settings.browserLinkTarget;
+}
 
 /** Address bar search URL templates; `%s` is replaced with the encoded query. */
 const BROWSER_SEARCH_URL_TEMPLATES = {

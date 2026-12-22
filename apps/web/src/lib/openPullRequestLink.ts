@@ -1,6 +1,7 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { parsePullRequestAnchor } from "@t3tools/shared/pullRequestAnchor";
+import { hasBrowserLinkRule, resolveBrowserLinkTarget } from "@t3tools/shared/preview";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -17,7 +18,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { canOpenLinksInApp } from "../browser/browserLinkTarget";
 import { OffscreenThreadPanelContext } from "../components/chat/backgroundThread";
 import { useOpenLink } from "../browser/useOpenLink";
-import { useClientSettings } from "../hooks/useSettings";
+import { getClientSettings, useClientSettings } from "../hooks/useSettings";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 
 import { PULL_REQUESTS_PANEL_REF, rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
@@ -103,7 +104,6 @@ export function useOpenChangeRequestLink(
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const openInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
   const ignoreWhitespace = useClientSettings((settings) => settings.diffIgnoreWhitespace);
-  const browserLinkTarget = useClientSettings((settings) => settings.browserLinkTarget);
   const readDiffPreview = useAtomQueryRunner(reviewEnvironment.diffPreview, {
     reportFailure: false,
     refresh: true,
@@ -262,7 +262,8 @@ export function useOpenChangeRequestLink(
           // A popup opened after the lookup has lost the click's activation, so browsers block it.
           if (
             window.desktopBridge === undefined &&
-            (browserLinkTarget !== "app" || !canOpenLinksInApp(resolvedThreadRef))
+            (resolveBrowserLinkTarget(targetUrl, getClientSettings()) !== "app" ||
+              !canOpenLinksInApp(resolvedThreadRef))
           ) {
             const toastId = toastManager.add(
               stackedThreadToast({
@@ -338,7 +339,12 @@ export function useOpenPrLink(threadRef?: ScopedThreadRef) {
     if (openInBrowser && isAnchor) return false;
 
     event.preventDefault();
-    if (!openInBrowser && openChangeRequest(event, prUrl, targetThreadRef)) return true;
+    if (
+      !openInBrowser &&
+      !hasBrowserLinkRule(prUrl, getClientSettings()) &&
+      openChangeRequest(event, prUrl, targetThreadRef)
+    )
+      return true;
 
     void openLink(prUrl, { event, threadRef: targetThreadRef }).catch((error: unknown) => {
       console.error(error);

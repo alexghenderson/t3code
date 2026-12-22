@@ -35,6 +35,12 @@ it.effect.each([
     settings: { settings: { browserLinkTarget: "app" } },
     target: "app",
   },
+  {
+    label: "the desktop app with an integrated-browser rule for the sign-in host",
+    mode: "desktop",
+    settings: { settings: { browserLinkRules: { "github.com": "app" } } },
+    target: "app",
+  },
 ] as const)("opens a shown server tab no agent controls for $label", ({ mode, settings, target }) =>
   Effect.gen(function* () {
     const threadBrowser = yield* ThreadBrowser.ThreadBrowser;

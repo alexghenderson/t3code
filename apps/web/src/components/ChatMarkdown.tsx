@@ -216,7 +216,8 @@ import {
   BrowserPreviewUnavailableError,
   isBrowserSettingsReadError,
 } from "../browser/openFileInPreview";
-import { resolveLinkTarget } from "../browser/browserLinkTarget";
+import { browserLinkRuleForHost } from "@t3tools/shared/preview";
+import { resolveLinkTarget, useBrowserLinkPreferences } from "../browser/browserLinkTarget";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { IssueLinkPreview, IssueLinkPreviewFallback } from "./issue/IssueLinkPreview";
 import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from "./chat/MarkdownCodeBlock";
@@ -1040,7 +1041,7 @@ function useChatMarkdownState(
       );
     });
   // Subscribe so hydrated settings apply before the anchor synchronously decides whether to intercept _blank.
-  const linkTargetPreference = useClientSettings((settings) => settings.browserLinkTarget);
+  const linkTargetPreference = useBrowserLinkPreferences();
   const mathEnabled = useClientSettings((settings) => settings.mathRenderingEnabled);
   // Keyed by the file links found, not the text, so streamed text that adds none keeps the
   // renderer context, and every block reading it, unchanged.
@@ -1704,6 +1705,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
       : null;
     if (!fileLinkMeta) {
       const faviconHost = resolveExternalWebLinkHost(href);
+      const hasBrowserRule =
+        faviconHost !== null &&
+        browserLinkRuleForHost(linkTargetPreference.browserLinkRules, faviconHost) !== undefined;
       const hasText = hastHasText(node);
       const pullRequestAutolink = String(
         (props as Record<string, unknown>)["data-pull-request-autolink"] ?? "",
@@ -1715,7 +1719,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             ? plainHastText(node)
             : undefined;
       const isPullRequestAutolink = pullRequestCopy !== undefined;
-      const confirmBeforeOpen = pullRequestAutolink === "reference";
+      const confirmBeforeOpen = !hasBrowserRule && pullRequestAutolink === "reference";
       const pullRequestCandidateUrl =
         confirmBeforeOpen && href
           ? sourceControlClients.changeRequestUrlFromReferenceAutolink(href)
@@ -1801,6 +1805,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             }
             if (
               href &&
+              !hasBrowserRule &&
               !event.defaultPrevented &&
               event.button === 0 &&
               !event.metaKey &&
@@ -1815,6 +1820,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             }
             if (
               href &&
+              !hasBrowserRule &&
               faviconHost !== null &&
               mediaKindFromPath(href) !== null &&
               mediaKindFromPath(href) !== "audio" &&
@@ -1837,8 +1843,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
             }
             if (
               !href ||
-              openChangeRequestLink(event, href, undefined, environmentId ?? undefined) ||
-              openIssueLink(event, href, environmentId ?? undefined, issueTrackers)
+              (!hasBrowserRule &&
+                (openChangeRequestLink(event, href, undefined, environmentId ?? undefined) ||
+                  openIssueLink(event, href, environmentId ?? undefined, issueTrackers)))
             ) {
               return;
             }
